@@ -2,7 +2,7 @@
 // If a file is missing, a flat stand-in is used and the game still runs.
 import * as THREE from 'three';
 
-const FALL = { brick: '#a5573f', concrete: '#a9a69c', plaster: '#cfc6bf', pavers: '#6b4f3d', dirt: '#85795c', soil: '#b98b60', bark: '#6b5b4a', grass: '#5d7a2f', asphalt: '#6d6f6c' };
+const FALL = { brick: '#a5573f', concrete: '#a9a69c', plaster: '#cfc6bf', pavers: '#6b4f3d', dirt: '#85795c', soil: '#b98b60', bark: '#6b5b4a', grass: '#5d7a2f', asphalt: '#6d6f6c', gravel: '#857b6d' };
 export const LIB = {}, stats = { loaded: 0, failed: [] };
 let aniso = 4;
 const flat = (r, g, b, a = 255) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
@@ -16,6 +16,7 @@ export function tex(file, { srgb = false, wrap = true, fall } = {}) {
 export async function loadLibrary(renderer, progress) {
   aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); const names = Object.keys(FALL); let n = 0;
   await Promise.all(names.map(async k => { const [c, nor, m] = await Promise.all([tex(`textures/${k}_c.webp`, { srgb: true, fall: FALL[k] }), tex(`textures/${k}_n.webp`, { fall: '#8080ff' }), tex(`textures/${k}_m.webp`, { fall: '#ffdd00' })]); LIB[k] = { c, n: nor, m }; progress(++n / names.length); }));
+  await Promise.all(['brick', 'pavers', 'gravel'].map(async k => { LIB[k].h = await tex(`textures/${k}_h.webp`, { fall: '#ffffff' }); })); // height maps, made by tools/bake_maps.py
   for (const [k, f] of [['blades', 'textures/blades.webp'], ['leaf', 'textures/leaf.webp'], ['cover', 'textures/cover.webp'], ['leaves', 'trees/leaves.webp'], ['far', 'trees/far.webp']]) LIB[k] = await tex(f, { srgb: true, wrap: false, fall: '#4d6b2c' });
 }
 
@@ -25,7 +26,21 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345);
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ return vn(p)*.5 + vn(p*2.03+7.1)*.27 + vn(p*4.1+3.7)*.15 + vn(p*8.3)*.08; }
 `;
-export const uni = { time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, field: { value: null }, fbox: { value: new THREE.Vector4() } };
+// Parallax occlusion mapping: walks the view line through a height map, so joints and stones have real depth.
+// slope = how far the texture shifts over the full depth. hollow() darkens points that the relief hides from the sun.
+export const RELIEF = `
+uniform float relief;
+vec2 sink(sampler2D hm, vec2 uv, vec2 dx, vec2 dy, vec2 slope){
+  float st = 1. / relief, t = 0., h = 1. - textureGrad(hm, uv, dx, dy).r, ph = h; vec2 d = slope * st;
+  for (int i = 0; i < 24; i++) { if (t >= h || float(i) >= relief) break; ph = h - t; uv += d; t += st; h = 1. - textureGrad(hm, uv, dx, dy).r; }
+  float a = max(t - h, 0.); return uv - d * a / max(a + ph, 1e-4);
+}
+float hollow(sampler2D hm, vec2 uv, vec2 dx, vec2 dy, vec2 toSun){
+  float h = textureGrad(hm, uv, dx, dy).r, o = 0.; for (int i = 1; i <= 5; i++) { float k = float(i) / 5.; o = max(o, textureGrad(hm, uv + toSun * k * (1. - h), dx, dy).r - h - k * (1. - h)); }
+  return 1. - clamp(o * 3., 0., 1.) * .5;
+}
+`;
+export const uni = { time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, treeEdge: { value: 105 }, field: { value: null }, fbox: { value: new THREE.Vector4() } };
 
 // Patch helper: chains onBeforeCompile and gives the material its own program key.
 let keyN = 0;
@@ -47,7 +62,7 @@ export function grain(m, set, scale = 0.45, amount = 0.55, bump = 0.5) {
       float gS = gA.y < .5 ? smoothstep(.45, .95, vn(vec2((gP.x + gP.z) * 1.7, gP.y * .16))) : 0.;
       diffuseColor.rgb *= mix(1., clamp(gL, .45, 1.45), ${amount.toFixed(2)}) * (1. - gS * .16) * mix(1., .8, smoothstep(.9, 0., gP.y) * step(gA.y, .5) * .8);`);
     F(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { vec3 gn = texture2D(gN, gU * ${scale.toFixed(3)}).xyz * 2. - 1.; vec3 w = normalize(gW); vec3 t = gA.y > .7 ? vec3(1,0,0) : normalize(vec3(w.z, 0., -w.x)), b = cross(w, t); normal = normalize(normal + (viewMatrix * vec4((t * gn.x + b * gn.y) * ${bump.toFixed(2)}, 0.)).xyz); }`);
+      { vec3 gn = texture2D(gN, gU * ${scale.toFixed(3)}).xyz * 2. - 1.; vec3 t = gA.y < .7 && gA.x > gA.z ? vec3(0, 0, 1) : vec3(1, 0, 0), b = gA.y > .7 ? vec3(0, 0, 1) : vec3(0, 1, 0); normal = normalize(normal + (viewMatrix * vec4((t * gn.x + b * gn.y) * ${bump.toFixed(2)}, 0.)).xyz); }`);
   });
 }
 

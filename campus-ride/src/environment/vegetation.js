@@ -12,7 +12,7 @@ const SPECIES = {
 export const KINDS = Object.keys(SPECIES);
 
 export async function loadTrees() {
-  const [j, b] = await Promise.all([fetch('assets/trees/trees.json').then(r => r.json()), fetch('assets/trees/trees.bin').then(r => r.arrayBuffer())]); const T = {}; const r = rng(77);
+  const [j, b] = await Promise.all([fetch('assets/trees/trees.json').then(r => r.json()), fetch('assets/trees/trees.mesh').then(r => r.arrayBuffer())]); const T = {}; const r = rng(77);
   const f32 = q => new Float32Array(b, q[0], q[1]);
   for (const k of KINDS) {
     const S = SPECIES[k], m = j[S.src], sq = S.squeeze, out = { h: m.h, S };
@@ -34,7 +34,8 @@ export async function loadTrees() {
       if (S.bush) return; // wood
       if (sq) { out['wood' + L] = new THREE.CylinderGeometry(0.05, 0.17, m.h * 0.9, L ? 5 : 9, L ? 1 : 5).translate(0, m.h * 0.45, 0); return; }
       const [v, i, n] = m['wood' + L], q = f32(v), w = new THREE.BufferGeometry(), wp = new Float32Array(n * 3), wn = new Float32Array(n * 3), wu = new Float32Array(n * 2); for (let e = 0; e < n; e++) { wp.set(q.subarray(e * 8, e * 8 + 3), e * 3); wn.set(q.subarray(e * 8 + 3, e * 8 + 6), e * 3); wu.set(q.subarray(e * 8 + 6, e * 8 + 8), e * 2); }
-      w.setAttribute('position', new THREE.BufferAttribute(wp, 3)); w.setAttribute('normal', new THREE.BufferAttribute(wn, 3)); w.setAttribute('uv', new THREE.BufferAttribute(wu, 2)); { const x = n < 65536 ? new Uint16Array(b, i[0], i[1]) : new Uint32Array(b, i[0], i[1]), k = [], D = (p, q) => Math.hypot(wp[p * 3] - wp[q * 3], wp[p * 3 + 1] - wp[q * 3 + 1], wp[p * 3 + 2] - wp[q * 3 + 2]); for (let e = 0; e < x.length; e += 3) { const l = [D(x[e], x[e + 1]), D(x[e + 1], x[e + 2]), D(x[e + 2], x[e])], hi = Math.max(...l), y = (wp[x[e] * 3 + 1] + wp[x[e + 1] * 3 + 1] + wp[x[e + 2] * 3 + 1]) / 3; if (S.src !== 'rain' || y < 3 || hi < 1.5) k.push(x[e], x[e + 1], x[e + 2]); } w.setIndex(k); } // drops stray long splinters left by simplification out['wood' + L] = w;
+      w.setAttribute('position', new THREE.BufferAttribute(wp, 3)); w.setAttribute('normal', new THREE.BufferAttribute(wn, 3)); w.setAttribute('uv', new THREE.BufferAttribute(wu, 2)); { const x = n < 65536 ? new Uint16Array(b, i[0], i[1]) : new Uint32Array(b, i[0], i[1]), k = [], D = (p, q) => Math.hypot(wp[p * 3] - wp[q * 3], wp[p * 3 + 1] - wp[q * 3 + 1], wp[p * 3 + 2] - wp[q * 3 + 2]); for (let e = 0; e < x.length; e += 3) { const l = [D(x[e], x[e + 1]), D(x[e + 1], x[e + 2]), D(x[e + 2], x[e])], hi = Math.max(...l), y = (wp[x[e] * 3 + 1] + wp[x[e + 1] * 3 + 1] + wp[x[e + 2] * 3 + 1]) / 3; if (S.src !== 'rain' || y < 3 || hi < 1.5) k.push(x[e], x[e + 1], x[e + 2]); } w.setIndex(k); } // the filter drops stray long splinters left by simplification
+      out['wood' + L] = w;
     });
     out.half = m.half; T[k] = out;
   }
@@ -43,15 +44,22 @@ export async function loadTrees() {
 
 const WIND = `float wx = instanceMatrix[3].x, wz = instanceMatrix[3].z, hh = max(0., transformed.y - 1.5); float sw = sin(time * .9 + wx * .07 + wz * .05) * .6 + sin(time * 1.7 + wx * .21) * .4; transformed.xz += vec2(.8, .6) * sw * hh * hh * .0011 * gust;`;
 
+const FLUTTER = ' { float k = time * 4.3 + transformed.x * 2.1 + transformed.z * 1.7 + wx; transformed += normal * sin(k) * .035 * gust; transformed.y += sin(k * 1.3) * .02 * gust; }';
+// Shadow versions of the tree materials. They bend with the same wind, so a shadow always matches its tree.
+function shadowMaterial(kind) { // 'leaf' | 'lite' | 'wood'
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, ...(kind !== 'wood' && { map: LIB.leaves, alphaTest: 0.4 }) });
+  return patch(m, { time: uni.time, gust: uni.gust }, s => { V(s, '#include <common>', '#include <common>\nuniform float time, gust;'); V(s, '#include <begin_vertex>', '#include <begin_vertex>\n ' + WIND + (kind === 'leaf' ? FLUTTER : '')); });
+}
+
 function leafMaterial(lite) {
   const m = new THREE.MeshStandardMaterial({ map: LIB.leaves, vertexColors: true, roughness: 0.62, side: THREE.DoubleSide, alphaTest: 0.36, envMapIntensity: 0.85 });
   patch(m, { time: uni.time, gust: uni.gust, sunCol: uni.sunCol, wet: uni.wet }, s => {
-    V(s, '#include <common>', '#include <common>\nuniform float time, gust; varying float vH;'); V(s, '#include <begin_vertex>', '#include <begin_vertex>\n vH = transformed.y; ' + WIND + (lite ? '' : ' { float k = time * 4.3 + transformed.x * 2.1 + transformed.z * 1.7 + wx; transformed += normal * sin(k) * .035 * gust; transformed.y += sin(k * 1.3) * .02 * gust; }'));
+    V(s, '#include <common>', '#include <common>\nuniform float time, gust; varying float vH;'); V(s, '#include <begin_vertex>', '#include <begin_vertex>\n vH = transformed.y; ' + WIND + (lite ? '' : FLUTTER));
     F(s, '#include <common>', '#include <common>\nuniform vec3 sunCol; uniform float wet; varying float vH;'); F(s, '#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     F(s, '#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .45, wet);'); F(s, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= .3; material.specularF90 = .12;');
     F(s, '#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
-        float thru = pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.), 3.) * .55 + max(dot(-normal, directionalLights[0].direction), 0.) * .22; // sunlight passing through leaves
+        float thru = sunSeen * (pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.), 3.) * .55 + max(dot(-normal, directionalLights[0].direction), 0.) * .22); // sunlight passing through leaves
         reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.15, .5) * directionalLights[0].color * thru * .2 * vColor.r;
       #endif`);
   }); return m;
@@ -68,10 +76,12 @@ function barkMaterial() {
 export class Forest {
   constructor(scene, T, trees, field) {
     this.trees = trees; this.scene = scene; this.T = T; this.near = 42; this.mid = 105; this.lod = {}; this.last = new THREE.Vector3(1e9, 0, 0); this.shown = [0, 0];
-    const lm = [leafMaterial(false), leafMaterial(true)], bm = barkMaterial(), depth = lm.map((m, i) => { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: LIB.leaves, alphaTest: 0.4, side: THREE.DoubleSide }); return d; });
+    const lm = [leafMaterial(false), leafMaterial(true)], bm = barkMaterial(), depth = [shadowMaterial('leaf'), shadowMaterial('lite')], woodDepth = shadowMaterial('wood');
     this.leafMats = lm; this.cells = new Map(); this.CS = 40;
     trees.forEach((t, i) => { t.y = field.height(t.x, t.z) - 0.04; t.m = new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.x * 7.3 + t.z * 3.1), new THREE.Vector3(t.s, t.s * (0.88 + (Math.abs(t.x * 3.7) % 1) * 0.26), t.s)); const v = Math.abs(t.x * 13.1 + t.z * 7.7) % 1, S = SPECIES[t.k].tint, l = 0.82 + v * 0.36, warm = (v * 7 % 1) * 0.2; t.c = new THREE.Color(S[0] * l * (1 + warm), S[1] * l, S[2] * l * (1 - warm)); const k = Math.floor(t.x / this.CS) + ',' + Math.floor(t.z / this.CS); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(t); });
-    for (const k of KINDS) this.lod[k] = [0, 1].map(L => { const cap = L ? 620 : 130, mk = (g, mat) => { if (!g) return null; const m = new THREE.InstancedMesh(g, mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; }; const leaf = mk(T[k]['leaf' + L], lm[L]), wood = mk(T[k]['wood' + L], bm); leaf.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); leaf.customDepthMaterial = depth[L]; if (wood && L) wood.castShadow = false; return { leaf, wood, cap, n: 0 }; });
+    for (const k of KINDS) this.lod[k] = [0, 1].map(L => { const cap = L ? 620 : 130, mk = (g, mat) => { if (!g) return null; const m = new THREE.InstancedMesh(g, mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; }; const leaf = mk(T[k]['leaf' + L], lm[L]), wood = mk(T[k]['wood' + L], bm); leaf.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); leaf.customDepthMaterial = depth[L]; if (wood) wood.customDepthMaterial = woodDepth;
+      const q = { leaf, wood, cap, n: 0, cut: [0, 0, 0] }; // cut = how many trees (nearest first) can reach each shadow map
+      for (const m of [leaf, wood]) if (m) { m.onBeforeShadow = (r, o, c, sc) => { m.count = Math.min(q.n, q.cut[Math.max(0, this.shade?.indexOf(sc) ?? 2)] ?? q.n); }; m.onAfterShadow = () => { m.count = q.n; }; } return q; });
     // far trees: camera-facing pictures, baked from the full scans. The GPU hides those that are near.
     const groups = new Map(); for (const t of trees) if (SPECIES[t.k].far >= 0) { const k = Math.floor(t.x / 260) + ',' + Math.floor(t.z / 260); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
     this.farU = { mid: { value: 105 }, cam: uni.cam }; const fm = new THREE.MeshStandardMaterial({ map: LIB.far, alphaTest: 0.42, roughness: 0.8, envMapIntensity: 0.6 });
@@ -85,10 +95,11 @@ export class Forest {
       g.setAttribute('ip', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iq', new THREE.InstancedBufferAttribute(b, 4)); g.setAttribute('ic', new THREE.InstancedBufferAttribute(c, 3)); g.instanceCount = list.length; X /= list.length; Z /= list.length; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(X, 6, Z), 215); const m = new THREE.Mesh(g, fm); m.receiveShadow = false; scene.add(m); this.far.push(m); }
   }
   update(cam, force) { // choose the detail level of nearby trees; runs only after the camera has moved 3 m
-    if (!force && Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 3) return; this.last.copy(cam); this.farU.mid.value = this.mid; for (const k of KINDS) for (const l of this.lod[k]) l.n = 0;
+    if (!force && Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 3) return; this.last.copy(cam); this.farU.mid.value = this.mid; for (const k of KINDS) for (const l of this.lod[k]) { l.n = 0; l.cut.fill(0); }
+    uni.treeEdge.value = this.mid; const L3 = uni.sunDir.value, low = Math.min(70, 14 * Math.hypot(L3.x, L3.z) / Math.max(0.05, L3.y)), reach = (this.shade?.span || [1e3]).map(s => s * 1.62 * 1.42 + low + 8); // map corner + longest tree shadow + crown
     const R = this.mid, c = this.CS, near = []; for (let i = Math.floor((cam.x - R) / c); i <= Math.floor((cam.x + R) / c); i++) for (let j = Math.floor((cam.z - R) / c); j <= Math.floor((cam.z + R) / c); j++) { const L = this.cells.get(i + ',' + j); if (L) for (const t of L) { const d = Math.hypot(t.x - cam.x, t.z - cam.z); if (d < R) near.push([d, t]); } }
     near.sort((a, b) => a[0] - b[0]); this.shown = [0, 0];
-    for (const [d, t] of near) { let l = d < this.near ? 0 : 1, q = this.lod[t.k][l]; if (q.n >= q.cap) q = this.lod[t.k][l = 1]; if (q.n >= q.cap) continue; q.leaf.setMatrixAt(q.n, t.m); q.leaf.setColorAt(q.n, t.c); if (q.wood) q.wood.setMatrixAt(q.n, t.m); q.n++; this.shown[l]++; }
+    for (const [d, t] of near) { let l = d < this.near ? 0 : 1, q = this.lod[t.k][l]; if (q.n >= q.cap) q = this.lod[t.k][l = 1]; if (q.n >= q.cap) continue; q.leaf.setMatrixAt(q.n, t.m); q.leaf.setColorAt(q.n, t.c); if (q.wood) q.wood.setMatrixAt(q.n, t.m); q.n++; this.shown[l]++; for (let i = 0; i < 3; i++) if (d < (reach[i] ?? 1e9)) q.cut[i] = q.n; }
     for (const k of KINDS) for (const q of this.lod[k]) for (const m of [q.leaf, q.wood]) if (m) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, q.n * 16); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
 }

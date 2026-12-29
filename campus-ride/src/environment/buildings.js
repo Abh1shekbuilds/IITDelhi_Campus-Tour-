@@ -1,7 +1,7 @@
 // Building walls. The wall shader draws real recessed windows: it traces the view line into a 25 cm deep opening,
 // so reveals, frames, glass, curtains and the shadow of the opening are correct from every angle, with no extra triangles.
 import * as THREE from 'three';
-import { LIB, GLSL, uni, patch, V, F } from '../rendering/library.js';
+import { LIB, GLSL, RELIEF, uni, patch, V, F } from '../rendering/library.js';
 
 export const FLOOR = 3.6, BAY = 3.4;
 // win = window rectangle inside one bay (x0, y0, x1, y1, as fractions); panes; depth in metres
@@ -17,13 +17,16 @@ export const STYLES = Object.keys(STYLE);
 
 export function wallMaterial(name) {
   const S = STYLE[name], T = LIB[S.set], v3 = a => `vec3(${a.map(x => x.toFixed(3)).join(',')})`, m = new THREE.MeshStandardMaterial({ vertexColors: true });
-  return patch(m, { wc: { value: T.c }, wn: { value: T.n }, wm: { value: T.m }, night: uni.night, sunDir: uni.sunDir, wet: uni.wet }, s => {
+  return patch(m, { wc: { value: T.c }, wn: { value: T.n }, wm: { value: T.m }, night: uni.night, sunDir: uni.sunDir, wet: uni.wet, relief: uni.relief, ...(T.h && { wh: { value: T.h } }) }, s => {
     V(s, '#include <common>', '#include <common>\nattribute vec2 wall; varying vec2 vB, vW; varying vec3 wP, wN;'); V(s, '#include <fog_vertex>', '#include <fog_vertex>\n vB = uv; vW = wall; wP = position; wN = normal;'); s.vertexShader = '#define USE_UV\n' + s.vertexShader;
     F(s, '#include <common>', `#include <common>
-      varying vec2 vB, vW; varying vec3 wP, wN; uniform sampler2D wc, wn, wm; uniform float night, wet; uniform vec3 sunDir; vec3 bN; float bR, bM; vec3 bE;\n` + GLSL);
+      varying vec2 vB, vW; varying vec3 wP, wN; uniform sampler2D wc, wn, wm, wh; uniform float night, wet; uniform vec3 sunDir; vec3 bN; float bR, bM; vec3 bE;\n` + GLSL + RELIEF);
     F(s, '#include <color_fragment>', `
       vec3 N = normalize(wN), T = vec3(-N.z, 0., N.x); float bw = vW.x, seed = floor(vW.y * 64. + .5) / 64.; vec2 tu = vec2(vB.x * bw, wP.y); float far = length(vViewPosition);
-      vec3 tone = vColor.rgb; vec3 C = texture2D(wc, tu * ${S.scale}).rgb * ${v3(S.tint)}; vec3 nm = texture2D(wn, tu * ${S.scale}).xyz * 2. - 1.; bR = texture2D(wm, tu * ${S.scale}).g; bM = 0.; bE = vec3(0.);
+      vec2 wu = tu * ${S.scale}, dx = dFdx(wu), dy = dFdy(wu); float cav = 1.;
+      ${T.h ? `{ float deep = .016 * ${S.scale} * smoothstep(15., 8., far); vec3 E = normalize(cameraPosition - wP); if (relief > 0. && deep > 0.) { // mortar joints set back 16 mm
+        wu = sink(wh, wu, dx, dy, -vec2(dot(E, T), E.y) / max(dot(E, N), .3) * deep); float sn = dot(sunDir, N); if (sn > 0.) cav = hollow(wh, wu, dx, dy, vec2(dot(sunDir, T), sunDir.y) / max(sn, .25) * deep); } }` : ''}
+      vec3 tone = vColor.rgb; vec3 C = textureGrad(wc, wu, dx, dy).rgb * ${v3(S.tint)} * cav; vec3 nm = textureGrad(wn, wu, dx, dy).xyz * 2. - 1.; bR = textureGrad(wm, wu, dx, dy).g; bM = 0.; bE = vec3(0.);
       ${S.ashlar ? `{ vec2 a = tu / vec2(1.25, .6); a.x += step(1., mod(a.y, 2.)) * .5; vec2 c = floor(a), g = abs(fract(a) - .5); C *= .84 + .3 * h21(c + 3.); float j = smoothstep(.475, .492, max(g.x, g.y * .985)); C *= 1. - j * .45 * smoothstep(80., 20., far); }` : ''}
       C *= tone;
       vec2 cell = floor(vB), b = fract(vB); float rnd = h21(cell + seed * 17.3); vec4 win = vec4(${S.win.map(x => x.toFixed(3)).join(',')});

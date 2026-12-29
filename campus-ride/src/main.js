@@ -6,6 +6,7 @@ import { bikeModel, Rider, Sound } from './bike.js';
 import { loadLibrary, uni, stats as TEX } from './rendering/library.js';
 import { Sky, TIMES } from './rendering/sky.js';
 import { Pipeline } from './rendering/post.js';
+import { SunShadows } from './rendering/shadows.js';
 import { Particles } from './environment/particles.js';
 import { LEVELS, guess, Governor } from './optimization/quality.js';
 
@@ -28,11 +29,11 @@ async function main() {
   const D = await res.json(); $('title').textContent = D.title; document.title = 'Campus Ride: ' + D.title;
 
   // ---- light and world --------------------------------------------------------------------------------------------
-  const sun = new THREE.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.045; sun.shadow.radius = 1.6; scene.add(sun, sun.target);
-  const W = await buildWorld(scene, D, tick), bike = bikeModel(), P = new Rider(W), snd = new Sound(), fx = new Particles(scene); scene.add(bike.root); pipe = new Pipeline(renderer, scene, cam, sun);
+  const shade = new SunShadows(scene), sun = shade.sun;
+  const W = await buildWorld(scene, D, tick), bike = bikeModel(), P = new Rider(W), snd = new Sound(), fx = new Particles(scene); scene.add(bike.root); pipe = new Pipeline(renderer, scene, cam, sun); W.forest.shade = shade;
   const spots = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffc98a', 0, 26, 1.6); scene.add(l); return l; }); // only the three nearest lamps are real lights
-  let time = 1, S = 80;
-  const setTime = i => {
+  let time = 1;
+  const setTime = i => { shade.dirty = true;
     time = (i + TIMES.length) % TIMES.length; const T = TIMES[time], wet = fx.wetGoal; sky.set(wet ? { ...T, over: 1, i: T.i * 0.28, gain: T.gain * 0.55, tint: '#c3c9cf', fog: T.night > 0.9 ? '#12161f' : '#9aa1a5', density: T.density * 2, haze: 0.4, env: T.env * 1.25 } : T);
     scene.fog.color.set(sky.U.fog.value); scene.fog.density = wet ? T.density * 2 : T.density; sun.color.set(T.c); sun.intensity = T.i * (wet ? 0.28 : 1); renderer.toneMappingExposure = T.exp;
     W.mats.sign.emissiveIntensity = T.night * 0.4; for (const m of W.boards) m.emissiveIntensity = T.night * 0.5; for (const o of W.night) o.visible = T.night > 0.2; W.night[0].material.color.setScalar(T.night > 0.9 ? 9 : 1.2);
@@ -41,7 +42,7 @@ async function main() {
   // ---- quality ------------------------------------------------------------------------------------------------------
   let level = store.get().level || guess(renderer), lampT = 0, detailR = 110;
   const applySteps = () => { const s = gov.step; pipe.steps = s >= 1 ? 0 : Q.steps; pipe.ao = Q.ao && s < 2; const k = s >= 3 ? 0.45 : s >= 2 ? 0.7 : 1; W.grass.set(Q.grass * k | 0, Q.gs); W.litter.set(Q.litter * k | 0, 46); };
-  const setLevel = n => { level = LEVELS[n] ? n : 'Medium'; Q = LEVELS[level]; gov.reset(); pipe.on = Q.post; pipe.samples = Q.samples; pipe.glow = Q.glow; pipe.div = Q.div || (level === 'Medium' ? 3 : 2); if (sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; } S = Q.range; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 420 }); sun.shadow.camera.updateProjectionMatrix(); W.forest.near = Q.near; W.forest.mid = Q.mid; W.forest.last.set(1e9, 0, 0); fx.amount(Q.fx); W.life.share = Q.life; detailR = Q.detail; pipe.air.uniforms.vD.value = Math.min(95, S * 1.15); applySteps(); resize(); lodT = 0; $('bqual').textContent = level; };
+  const setLevel = n => { level = LEVELS[n] ? n : 'Medium'; Q = LEVELS[level]; gov.reset(); pipe.on = Q.post; pipe.samples = Q.samples; pipe.glow = Q.glow; pipe.div = Q.div || (level === 'Medium' ? 3 : 2); shade.set(Q.spans, Q.shadow); pipe.sun = shade.wide; W.forest.near = Q.near; W.forest.mid = Q.mid; W.forest.last.set(1e9, 0, 0); fx.amount(Q.fx); W.life.share = Q.life; detailR = Q.detail; pipe.air.uniforms.vD.value = Math.min(95, Q.spans.at(-1) * 1.15); uni.relief.value = Q.relief; applySteps(); resize(); lodT = 0; $('bqual').textContent = level; };
 
   // ---- tour stops: each sits on the campus road nearest to its building ----------------------------------------------
   const saved = store.get(), done = new Set(saved.done || []);
@@ -114,14 +115,13 @@ async function main() {
     if (first || mode === 2 || mode === 3) eye.copy(wantE); else { const e = 1 - Math.exp(-14 * dt); eye.x = P.x + (eye.x - P.x) + (wantE.x - eye.x) * Math.max(e, clamp(v * dt * 1.2, 0, 1)); eye.y += (wantE.y - eye.y) * (1 - Math.exp(-6 * dt)); eye.z += (wantE.z - eye.z) * Math.max(e, clamp(v * dt * 1.2, 0, 1)); } look.copy(wantL);
     cam.position.copy(eye); if (shake > 0.01) { cam.position.x += (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake; shake *= Math.exp(-7 * dt); } cam.position.y = Math.max(cam.position.y, W.heightAt(cam.position.x, cam.position.z) + 0.35); const roll = playing ? (mode === 2 ? P.lean * 0.6 : mode === 0 ? P.lean * 0.1 : 0) : 0; cam.up.set(-Math.cos(P.h) * roll, 1, Math.sin(P.h) * roll); cam.lookAt(look); b.head.visible = !(playing && mode === 2); b.rider.visible = b.head.visible; const fov = 57 + (mode === 2 ? 14 : 0) + clamp(v - 6, 0, 27) * 0.6; cam.fov = first ? fov : spring(cam.fov, fov, 2.6, dt); first = false;
     if (free) { cam.position.fromArray(free[0]); cam.up.set(0, 1, 0); cam.lookAt(...free[1]); cam.fov = free[2]; b.root.visible = !free[3]; beam.visible = !!target && !free[3]; } else { b.root.visible = true; beam.visible = !!target; } cam.updateProjectionMatrix(); uni.cam.value.copy(cam.position);
-    // the shadow box follows the view in whole shadow pixels, measured across the light, so edges do not shimmer
-    const L = uni.sunDir.value, fwd = free || !playing ? S * 0.55 : S * 0.45, dx = look.x - cam.position.x, dz = look.z - cam.position.z, dl = free ? Math.hypot(free[1][0] - free[0][0], free[1][2] - free[0][2]) || 1 : Math.hypot(dx, dz) || 1, cx = cam.position.x + (free ? free[1][0] - free[0][0] : dx) / dl * fwd, cz = cam.position.z + (free ? free[1][2] - free[0][2] : dz) / dl * fwd; LX.crossVectors(up, L).normalize(); LY.crossVectors(L, LX); const px = 2 * S / Q.shadow, ux = LX.x * cx + LX.z * cz, uy = LY.x * cx + LY.z * cz, ex = Math.round(ux / px) * px - ux, ey = Math.round(uy / px) * px - uy; sun.target.position.set(cx, 0, cz).addScaledVector(LX, ex).addScaledVector(LY, ey); sun.position.copy(sun.target.position).addScaledVector(L, 220);
+    const vx = free ? free[1][0] - free[0][0] : look.x - cam.position.x, vz = free ? free[1][2] - free[0][2] : look.z - cam.position.z, vl = Math.hypot(vx, vz) || 1; shade.update(cam.position.x, cam.position.z, vx / vl, vz / vl);
     W.patch.position.set(Math.round(cam.position.x / 1.51) * 1.51, 0, Math.round(cam.position.z / 1.51) * 1.51);
     W.forest.update(cam.position); if (live || free) W.life.update(dt, P); fx.update(dt, P, sy);
     if ((lodT -= dt) <= 0) { lodT = 0.25; for (const c of W.near) c.m.visible = Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < detailR * c.r + 92; }
     if ((lampT -= dt) <= 0) { lampT = 0.3; const on = uni.night.value > 0.9; const L3 = on ? W.lamps.map(l => [Math.hypot(l.x - P.x - sx * 6, l.z - P.z - sz * 6), l]).filter(q => q[0] < 45).sort((p, q) => p[0] - q[0]).slice(0, 3) : []; spots.forEach((s, i) => { const l = L3[i]; s.intensity = l ? 42 : 0; if (l) s.position.set(l[1].x + Math.sin(l[1].a) * 1.75, 6.4, l[1].z + Math.cos(l[1].a) * 1.75); }); }
     if (playing) {
-      if (target) { const d = Math.hypot(target.x - P.x, target.z - P.z); beam.children[0].material.opacity = 0.22 + Math.sin(t * 3) * 0.05; if (d < 6) { done.add(target.n); snd.win(); const n = target; if (done.size === stops.length) toast('Tour complete', `You found all ${stops.length} landmarks.`); else toast(n.n, n.t); pick(); save(); } }
+      if (target) { const d = Math.hypot(target.x - P.x, target.z - P.z); beam.children[0].material.opacity = 0.13 + Math.sin(t * 3) * 0.03; if (d < 6) { done.add(target.n); snd.win(); const n = target; if (done.size === stops.length) toast('Tour complete', `You found all ${stops.length} landmarks.`); else toast(n.n, n.t); pick(); save(); } }
       hudT -= dt; if (hudT <= 0) { hudT = 0.1; $('speed').textContent = Math.round(v * 3.6); if (target) { const d = Math.hypot(target.x - P.x, target.z - P.z); $('ninfo').textContent = `${d < 1000 ? Math.round(d / 5) * 5 + ' m' : (d / 1000).toFixed(1) + ' km'}, ${done.size} of ${stops.length} found`; $('arrow').style.transform = `rotate(${camH - Math.atan2(target.x - P.x, target.z - P.z)}rad)`; } else $('ninfo').textContent = 'All landmarks found. Ride anywhere.'; let n = '', bd = 1e9; W.roads.near(P.x, P.z, 9, s => { if (s.r.n) { const d = closest(P.x, P.z, s).d; if (d < s.r.w / 2 + 1 && d < bd) { bd = d; n = s.r.n; } } }); $('road').hidden = !n; if (n) $('road').textContent = n; drawMini(); }
       drawTags(); if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
     }
@@ -131,10 +131,13 @@ async function main() {
   let last = 0;
   const loop = now => { const raw = (now - last) / 1000; last = now; if (game.auto) { frame(clamp(raw, 0.001, 0.1)); if (playing && !mapOpen) gov.tick(raw); } requestAnimationFrame(loop); };
 
+  // Compile all shaders side by side before the first picture. One after the other, they would freeze the page.
+  const warm = async () => { renderer.setRenderTarget(pipe.main || null); const done = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); await done; };
+
   // ---- start ------------------------------------------------------------------------------------------------------------
   const s0 = D.start; if (s0) { const q = W.nearestRoad(s0[2], s0[3], { inside: false, r: 60 }); P.x = q ? q.x : s0[2]; P.z = q ? q.z : s0[3]; P.h = Math.atan2(s0[0] - P.x, s0[1] - P.z); if (q) P.h = face(q.s, s0[0], s0[1]); } else travel(0, 0); const home = [P.x, P.z, P.h];
   const begin = () => { playing = true; $('menu').hidden = true; $('hud').hidden = false; $('bcam').textContent = MODES[mode]; snd.start(); snd.mute(muted); if (saved.at && done.size) P.place(...saved.at); else P.place(...home); camH = P.h; first = true; pick(); cv.focus?.(); };
   const game = window.game = { P, W, D, down, stops, done, setTime, setLevel, travel, jump, frame, uni, fx, pipe, gov, tex: TEX, times: TIMES.length, shot(a, b, f = 60, hide = true) { free = a ? [a, b, f, hide] : null; if (a) { P.w = P.w; W.forest.last.set(1e9, 0, 0); lodT = 0; for (let i = 0; i < 2; i++) frame(0.03); } }, begin, act, cam, renderer, auto: true, get target() { return target; }, set mode(m) { mode = m; first = true; } };
-  await tick('Warming up the graphics', 0.94); setLevel(level); setTime(saved.time ?? 1); frame(0.016); await tick('Start riding', 1); frame(0.016); $('go').disabled = false; $('go').onclick = begin; $('go').focus(); setInterval(() => playing && save(), 8000); requestAnimationFrame(loop);
+  await tick('Warming up the graphics', 0.94); setLevel(level); setTime(saved.time ?? 1); await warm(); frame(0.016); await tick('Start riding', 1); frame(0.016); $('go').disabled = false; $('go').onclick = begin; $('go').focus(); setInterval(() => playing && save(), 8000); requestAnimationFrame(loop);
 }
 main().catch(e => { console.error(e); $('go').textContent = 'Could not load: ' + e.message; });

@@ -6,5 +6,7 @@
 - Ground layers use `layer()`: drawn in order, each one always wins. This prevents flicker.
 - Rebake: `python3 tools/bake.py data/iitd_osm_raw.json --title "IIT Delhi" --campus "Indian Institute of Technology Delhi" --extra data/iitd_extra.json --center 28.545,77.18975`
 - Test in the browser console: `game.jump(game.stops[0])`, `game.setTime(2)`, `game.renderer.info.render`.
+- The sun is three lights, one for each shadow map (`src/rendering/shadows.js`). Change it through `shade`, and light surfaces only with light 0. In lit shaders, `sunSeen` is the sun shadow.
+- Normal maps are green-up. On flat ground the normal is `vec3(n.x, 1., n.y)`.
 - Change materials with `patch()` from `src/rendering/library.js`. It keeps earlier patches.
 - Read `PROJECT_PROGRESS.md` before graphics work.

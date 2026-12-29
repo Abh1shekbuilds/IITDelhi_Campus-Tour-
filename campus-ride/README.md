@@ -26,7 +26,8 @@ The game is a static site. It needs no build step and no server.
 ## Add logos (private copy)
 The project contains no official logos, because they belong to their owners.
 1. Save your logo images in the `logos` folder. Use the file names in `logos/logos.json`.
-2. Start the game again. The Main Building logo covers the round plaque. Other logos appear above the name boards.
+2. In `logos/logos.json`, change `"_enabled": false` to `true`.
+3. Start the game again. The Main Building logo covers the round plaque. Other logos appear above the name boards.
 
 `.vercelignore` and `.gitignore` keep this folder out of public copies. Get each owner's permission before you change that.
 
@@ -40,11 +41,12 @@ The project contains no official logos, because they belong to their owners.
 | `src/signs.js` | Name boards and logo slots |
 | `src/bike.js` | Bike model, physics, sound |
 | `src/main.js` | Camera, light, controls, panels |
-| `src/rendering/` | Materials, sky, light shafts and final picture |
+| `src/rendering/` | Materials, sky, sun shadows, light shafts and final picture |
 | `src/environment/` | Ground, walls, trees, grass, particles, street life |
 | `src/optimization/` | Quality levels and automatic speed control |
 | `src/textures.js`, `src/geo.js` | Lettering and signs, geometry helpers |
 | `tools/prep_assets.py`, `tools/bake_trees.py` | Make the files in `assets/` from the original downloads |
+| `tools/bake_maps.py` | Makes the gravel material and the brick and paver height maps |
 
 ## Credits
 - Map data © OpenStreetMap contributors, Open Database License (https://www.openstreetmap.org/copyright). Keep this credit visible.

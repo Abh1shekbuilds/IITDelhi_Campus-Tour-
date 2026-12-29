@@ -175,7 +175,7 @@ export async function buildWorld(scene, D, tick) {
 
   await tick('Hanging the name boards', 0.88);
   // Private copies only: logos/logos.json links a building or cafe name to an image file in the logos folder.
-  try { const r = await fetch('logos/logos.json'); if (r.ok) { const L = await r.json(); for (const o of [...D.buildings, ...(D.places || [])]) if (o.n && L[o.n]) o.logo = 'logos/' + L[o.n]; } } catch { /* no logos folder: plain name boards */ }
+  try { const r = await fetch('logos/logos.json'); if (r.ok) { const L = await r.json(); if (L._enabled) for (const o of [...D.buildings, ...(D.places || [])]) if (o.n && L[o.n]) o.logo = 'logos/' + L[o.n]; } } catch { /* no logos folder: plain name boards */ }
   const signs = buildSigns(scene, D, W, solid, (x, z, nx, nz, w) => entrance(detail(x, z), chunk(x, z).pane, x, z, nx, nz, w));
   W.life = streetLife(scene, W, { cars, solid, rand, areas });
   W.stats = { signs, buildings: D.buildings.length, trees: woods, bushes: W.trees.length - woods, lamps: lamps.length, cars: cars.length, roads: R.length, crossings: zeb.length, bumps: W.bumps.length };

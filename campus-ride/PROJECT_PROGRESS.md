@@ -1,4 +1,47 @@
-# Graphics overhaul: progress (29 Dec 2026)
+# Version 3, part 1: defects, shadows, surface depth (29 Dec 2026)
+This is the first part of the version 3 graphics work. The rest is listed under "Still to do in version 3".
+
+## Defects fixed
+| Defect | Cause and fix |
+|---|---|
+| Neem, rain, peepal and gulmohar trees had no trunks | The line that stored each trunk sat behind a `//` comment. It now runs. Checked for all five tree forms at both nearby detail levels |
+| Game did not load on some computers ("Could not load") | On the test laptop, requests for `trees.bin` were answered with an empty reply before they reached the server. The file is now `trees.mesh` |
+| Ground, road and concrete relief was lit the wrong way round on one axis | The normal maps are green-up; the shaders treated them as green-down |
+| Leaf shadows stood still while the leaves moved | Shadow materials now use the same wind as the trees |
+| Leaves glowed as if backlit even in full shade | The glow now follows the sun shadow |
+| 404 messages for logos and the page icon | Logos load only when `_enabled` is `true` in `logos/logos.json`. The page has a built-in icon |
+| `.gitignore` and `.vercelignore` were described but missing | Added |
+
+## Techniques
+| Technique | Before | Now | Files | Speed | Tested | Limits |
+|---|---|---|---|---|---|---|
+| Cascaded shadow maps | One map, 85 m each way on High | Up to 3 maps (16, 48 and 130 m) with blended borders and whole-pixel steps. Wide maps redraw every 2nd or 4th frame. Low keeps one map | `rendering/shadows.js`, `main.js`, `optimization/quality.js` | Part of the total below | All four levels, day, evening, night, rain | Same softness at every distance (no PCSS). Trees beyond the middle detail distance cast no live shadow |
+| Parallax occlusion mapping | None | Pavers (3 cm) and bricks (1.6 cm) are ray-marched near the camera, with sun shadow inside the joints. 8, 14 or 24 steps; off on Low | `rendering/library.js`, `environment/terrain.js`, `environment/buildings.js` | Part of the total below | Close-up views on Low, Medium and High | Outlines stay straight. Asphalt and bark have no depth yet |
+| Height-aware blending | Noise and slope only | Stones on road shoulders and bare soil appear by height, so soil fills the gaps between them | `environment/terrain.js` | Part of the total below | Close-up views | One stone type |
+| Procedural material | None | Gravel set built from 2,600 random stones. Height maps for brick and pavers recovered from their normal maps | `tools/bake_maps.py` | Adds 0.7 MB to the download | Brick height checked against the mortar in the photo | |
+| Shader loading | One after the other | Compiled side by side before the first picture | `main.js` | Load 10 s, was 11 to 15 s | 2 runs each | Shadow shaders still compile at the first frame |
+
+## Speed: old and new version, same rides, one after the other
+RTX 3050 Laptop, 1920 x 1080, riding at 4 places. Another program used up to 19% of the graphics card, so treat these as close estimates.
+
+| Level | Old | New |
+|---|---|---|
+| High, no frame limit | 150 FPS | 105 FPS |
+| Medium, no frame limit | 165 FPS | 150 FPS |
+| Low, no frame limit | 296 FPS | 275 FPS |
+| High, normal display timing | 113 FPS, slowest 5% of frames 12.1 ms | 82 FPS, slowest 5% of frames 15.0 ms |
+
+Not measured: Intel Iris Xe, phones, Ultra. The runs that were meant for the Intel chip used the RTX 3050.
+
+## Regression test
+All 12 landmarks register and are saved. 60 random rides crossed no wall. Every tree checked has its collision point on its trunk. Camera, time, rain, map and all four levels work with an empty console.
+
+## Still to do in version 3
+Physical sky and moving clouds, screen-space reflections and puddles that grow, temporal anti-aliasing, better raymarched light, new grass and tree detail changes, reflection probes, new building types, motorcycle and rider detail, camera and photo modes, walkers, sound, new settings menu, built-in speed test.
+
+---
+
+# Version 2: graphics overhaul (29 Dec 2026)
 Backup of the version before this work: git commit "Checkpoint before graphics overhaul".
 
 ## Done and checked in a real browser render
@@ -19,7 +62,7 @@ Backup of the version before this work: git commit "Checkpoint before graphics o
 | Quality | Low, Medium, High, Ultra, automatic resolution, speed panel (P) |
 
 ## Different from the request, and why
-- **Shadows:** one stable shadow map plus baked shade far away, not cascades. Cascades draw the scene 2 to 3 more times, which Iris Xe cannot afford.
+- **Shadows:** version 2 used one stable shadow map. Version 3 adds cascades on Medium and above.
 - **Picture pipeline:** a small custom one, not EffectComposer. Light shafts and occlusion share one low-resolution pass.
 - **Tree species:** no free scans of neem, peepal or gulmohar were found. Similar scans are reshaped and recoloured. Banyan is not included.
 - **Windows:** the recess is traced in the shader, not modelled. It looks the same and costs far less.

@@ -1,0 +1,6 @@
+# Private logo images never go into public copies. Remove a line only for logos you may publish.
+logos/*.png
+logos/*.jpg
+logos/*.jpeg
+logos/*.svg
+logos/*.webp

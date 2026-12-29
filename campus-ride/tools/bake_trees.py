@@ -86,5 +86,5 @@ for n in TREES:
             o = out[f'{n}_{kind}{L}']; v = np.array(o['v'], np.float32).reshape(-1, 8); V.append(v); I.append(np.array(o['id'], np.uint32) + base); base += len(v)
         V = np.concatenate(V); I = np.concatenate(I); e['wood' + L] = [put(V), put(I.astype(np.uint16) if base < 65536 else I), len(V)]; e['leaf' + L] = put(np.array(m['c' + L], np.float32))
     idx[n] = e
-open('assets/trees/trees.bin', 'wb').write(b''.join(blob)); json.dump(idx, open('assets/trees/trees.json', 'w'), separators=(',', ':'))
+open('assets/trees/trees.mesh', 'wb').write(b''.join(blob)); json.dump(idx, open('assets/trees/trees.json', 'w'), separators=(',', ':'))
 print({f: os.path.getsize('assets/trees/' + f) for f in os.listdir('assets/trees')})
