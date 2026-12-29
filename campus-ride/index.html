@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Campus Ride: IIT Delhi</title>
+<meta name="claude:search" content="A 3D motorcycle riding game in the browser. You ride with the keyboard through a full-size model of the IIT Delhi campus, built from OpenStreetMap, and collect twelve landmark stamps. Green road-sign panels, minimap, day, evening and night. Similar to an open-world driving game or a virtual campus tour.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sign:#0b5d3a;--deep:#083f29;--white:#fff;--sun:#ffd21f;--ink:#14231b;--paper:#f4f1e6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fc3d6;color:var(--white);font:16px/1.45 Overpass,"Segoe UI",Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}#view{position:fixed;inset:0;width:100%;height:100%}
+.sign{background:var(--sign);border-radius:12px;box-shadow:inset 0 0 0 3px var(--sign),inset 0 0 0 5px var(--white),0 6px 20px #0005}
+button{font:600 16px/1 Overpass,Arial,sans-serif;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;padding:0 14px}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="view" aria-label="3D view of the campus"></canvas>
+
+<style>
+#menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(16px,4vw,48px);background:linear-gradient(90deg,#06281ab0,#06281a30 55%,transparent)}
+#menu .sign{width:min(460px,100%);padding:26px 28px 24px;max-height:100%;overflow:auto}
+#menu h1{font-weight:800;font-size:clamp(38px,6vw,54px);line-height:1;margin:0 0 8px}
+#menu p{margin:0 0 16px;font-size:17px}
+#menu dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 20px}
+#menu dt{font-weight:800}#menu dd{margin:0}
+#go{background:var(--sun);color:var(--ink);font-weight:800;font-size:20px;border-radius:8px;width:100%;min-height:54px}
+#go:disabled{background:#ffffff30;color:#fff;cursor:progress}
+#bar{height:6px;border-radius:3px;background:#ffffff30;margin-bottom:12px;overflow:hidden}#bar i{display:block;height:100%;width:2%;background:var(--sun);transition:width .25s}
+#menu small{display:block;margin-top:14px;font-size:13px;opacity:.85}#menu a{color:inherit}
+</style>
+<section id="menu"><div class="sign">
+  <h1 id="title">IIT Delhi</h1>
+  <p>Ride a motorcycle through the full-size campus. Reach 12 landmarks to finish the tour.</p>
+  <p id="how" hidden>Use the arrow buttons to steer. Hold Go to ride and Brake to stop.</p><dl id="keys"><dt>W A S D or arrows</dt><dd>Ride and steer</dd><dt>Space</dt><dd>Brake</dd><dt>Shift</dt><dd>Go faster</dd><dt>M</dt><dd>Map and quick travel</dd><dt>C / T / V</dt><dd>Camera / time of day / rain</dd><dt>G / P / R</dt><dd>Graphics level / speed panel / back to road</dd></dl>
+  <div id="bar"><i></i></div><button id="go" disabled>Loading</button>
+  <small>Fan project, not an official IIT Delhi product. Photo-scanned materials, trees and skies: Poly Haven and ambientCG (CC0). Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Many building heights are estimated.</small>
+</div></section>
+
+<style>
+#hud>*{position:fixed}
+#next{left:16px;top:16px;padding:13px 18px 12px;display:flex;gap:14px;align-items:center;max-width:min(400px,calc(100vw - 180px))}
+#arrow{width:38px;height:38px;flex:none}#next b{display:block;font-size:21px;line-height:1.1;font-weight:800}#next span{font-size:15px}
+#tools{right:16px;top:16px;display:flex;overflow:hidden;color:#fff}#tools button{font-size:15px;padding:0 13px}#tools button:hover{background:#ffffff22}
+#mini{right:16px;bottom:16px;width:190px;height:190px;border-radius:50%;border:5px solid #fff;box-shadow:0 0 0 4px var(--sign),0 6px 20px #0006;padding:0;overflow:hidden;background:#d3deb5}#mini canvas{width:100%;height:100%}
+#dash{left:16px;bottom:16px;padding:12px 20px 10px;display:flex;align-items:baseline;gap:8px}#speed{font-weight:800;font-size:52px;line-height:1;min-width:1.75em;text-align:right;font-variant-numeric:tabular-nums}
+#road{left:50%;bottom:18px;transform:translateX(-50%);background:var(--sun);color:var(--ink);font-weight:800;padding:8px 18px 6px;border-radius:7px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
+#toast{left:50%;top:24%;transform:translateX(-50%);text-align:center;padding:16px 28px 14px;width:max-content;max-width:min(440px,calc(100vw - 32px));transition:opacity .3s}#toast b{display:block;font-size:28px;line-height:1.1;font-weight:800}
+#perf{left:16px;top:96px;margin:0;padding:10px 14px;background:#0b0f0dcc;color:#d9f2e2;font:13px/1.5 ui-monospace,Consolas,monospace;border-radius:8px;pointer-events:none}
+.tag{left:0;top:0;padding:4px 10px 2px;border-radius:5px;background:#fffdf6;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 2px 6px #0004;pointer-events:none;will-change:transform}
+#touch{inset:auto 0 0 0;height:0}#touch button{position:fixed;width:74px;height:74px;border-radius:50%;background:#0b5d3acc;box-shadow:inset 0 0 0 3px #fff;font-weight:800;padding:0;touch-action:none}
+@media(max-width:760px),(max-height:480px){#mini{width:112px;height:112px;top:72px;bottom:auto}#tools button{padding:0 9px;font-size:14px}#next{top:72px;max-width:calc(100vw - 160px);padding:10px 14px 9px}#next b{font-size:17px}#tools{left:8px;right:8px;justify-content:space-between}#tools button{padding:0 6px;font-size:13px}#road{bottom:auto;top:200px;font-size:14px}.touch #dash{bottom:110px;padding:8px 16px}#speed{font-size:36px}}
+</style>
+<div id="hud" hidden>
+  <div id="next" class="sign"><svg id="arrow" viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18 14 6H6V18H-6V6H-14z" fill="#fff"/></svg><div><b id="nname"></b><span id="ninfo"></span></div></div>
+  <div id="tools" class="sign"><button id="bmap">Map</button><button id="bcam">Camera</button><button id="btime">Time</button><button id="brain">Dry</button><button id="bqual">Medium</button><button id="bsnd">Sound on</button></div>
+  <div id="dash" class="sign"><span id="speed">0</span><span>km/h</span></div>
+  <div id="road" hidden></div><pre id="perf" hidden></pre><div id="toast" class="sign" style="opacity:0" role="status"></div>
+  <button id="mini" aria-label="Open the map"><canvas width="380" height="380"></canvas></button>
+  <div id="touch" hidden><button data-k="left" style="left:16px;bottom:22px" aria-label="Left">◀</button><button data-k="right" style="left:102px;bottom:22px" aria-label="Right">▶</button><button data-k="back" style="right:102px;bottom:22px">Brake</button><button data-k="gas" style="right:16px;bottom:22px">Go</button></div>
+</div>
+
+<style>
+#map{position:fixed;inset:0;background:var(--paper);color:var(--ink);display:grid;grid-template-columns:minmax(0,1fr) 320px}
+#map .pic{position:relative;overflow:hidden;background:#e4dfd0}#map .pic canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#map aside{background:var(--sign);color:#fff;padding:20px;overflow:auto;touch-action:pan-y}#map h2{margin:0 0 4px;font-size:26px;font-weight:800;line-height:1.1}#map p{margin:0 0 14px}
+#list{list-style:none;margin:0;padding:0}#list button{width:100%;text-align:left;padding:10px 0;border-top:1px solid #ffffff55;display:grid;grid-template-columns:28px 1fr;line-height:1.25}#list button:hover{color:var(--sun)}#list span{font-weight:400;font-size:14px;grid-column:2}
+#again{width:100%;margin-top:14px;box-shadow:inset 0 0 0 2px #fff;border-radius:8px}
+#shut{background:var(--sun);color:var(--ink);border-radius:8px;width:100%;margin-bottom:16px;font-weight:800}
+@media(max-width:760px){#map{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr)}}
+</style>
+<section id="map" hidden><div class="pic"><canvas id="big"></canvas></div><aside><h2 id="count"></h2><p>Choose any spot on the map, or a landmark, to travel there.</p><button id="shut">Back to the ride</button><ul id="list"></ul><button id="again">Start the tour again</button></aside></section>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="src/main.js"></script>
+</body></html>

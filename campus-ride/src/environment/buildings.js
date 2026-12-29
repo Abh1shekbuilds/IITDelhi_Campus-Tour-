@@ -1,0 +1,80 @@
+// Building walls. The wall shader draws real recessed windows: it traces the view line into a 25 cm deep opening,
+// so reveals, frames, glass, curtains and the shadow of the opening are correct from every angle, with no extra triangles.
+import * as THREE from 'three';
+import { LIB, GLSL, uni, patch, V, F } from '../rendering/library.js';
+
+export const FLOOR = 3.6, BAY = 3.4;
+// win = window rectangle inside one bay (x0, y0, x1, y1, as fractions); panes; depth in metres
+const STYLE = {
+  academic: { set: 'concrete', scale: 0.32, tint: [1.55, 1.42, 1.2], win: [0.06, 0.27, 0.94, 0.8], panes: 4, depth: 0.32, frame: [0.55, 0.52, 0.47], span: [1.18, 1.08, 0.94], lit: 0.4 },
+  hostel: { set: 'brick', scale: 0.42, tint: [1.22, 1.0, 0.98], win: [0.24, 0.3, 0.76, 0.76], panes: 2, depth: 0.34, frame: [0.3, 0.25, 0.2], span: [1, 1, 1], lit: 0.55 },
+  stone: { set: 'plaster', scale: 0.3, tint: [1.1, 0.84, 0.62], win: [0.2, 0.27, 0.8, 0.78], panes: 3, depth: 0.3, frame: [0.3, 0.27, 0.24], span: [1, 1, 1], ashlar: 1, lit: 0.4 },
+  glass: { set: 'plaster', scale: 0.3, tint: [1.12, 1.06, 0.98], win: [0.03, 0.14, 0.97, 0.9], panes: 3, depth: 0.16, frame: [0.62, 0.64, 0.66], span: [1, 1, 1], lit: 0.5 },
+  modern: { set: 'plaster', scale: 0.3, tint: [1.18, 0.98, 0.86], win: [0.24, 0.36, 0.76, 0.74], panes: 2, depth: 0.3, frame: [0.16, 0.17, 0.18], span: [1, 1, 1], lit: 0.4 },
+  house: { set: 'plaster', scale: 0.34, tint: [1.2, 1.12, 1.02], win: [0.28, 0.3, 0.72, 0.77], panes: 2, depth: 0.22, frame: [0.42, 0.29, 0.2], span: [1, 1, 1], lit: 0.45 },
+};
+export const STYLES = Object.keys(STYLE);
+
+export function wallMaterial(name) {
+  const S = STYLE[name], T = LIB[S.set], v3 = a => `vec3(${a.map(x => x.toFixed(3)).join(',')})`, m = new THREE.MeshStandardMaterial({ vertexColors: true });
+  return patch(m, { wc: { value: T.c }, wn: { value: T.n }, wm: { value: T.m }, night: uni.night, sunDir: uni.sunDir, wet: uni.wet }, s => {
+    V(s, '#include <common>', '#include <common>\nattribute vec2 wall; varying vec2 vB, vW; varying vec3 wP, wN;'); V(s, '#include <fog_vertex>', '#include <fog_vertex>\n vB = uv; vW = wall; wP = position; wN = normal;'); s.vertexShader = '#define USE_UV\n' + s.vertexShader;
+    F(s, '#include <common>', `#include <common>
+      varying vec2 vB, vW; varying vec3 wP, wN; uniform sampler2D wc, wn, wm; uniform float night, wet; uniform vec3 sunDir; vec3 bN; float bR, bM; vec3 bE;\n` + GLSL);
+    F(s, '#include <color_fragment>', `
+      vec3 N = normalize(wN), T = vec3(-N.z, 0., N.x); float bw = vW.x, seed = floor(vW.y * 64. + .5) / 64.; vec2 tu = vec2(vB.x * bw, wP.y); float far = length(vViewPosition);
+      vec3 tone = vColor.rgb; vec3 C = texture2D(wc, tu * ${S.scale}).rgb * ${v3(S.tint)}; vec3 nm = texture2D(wn, tu * ${S.scale}).xyz * 2. - 1.; bR = texture2D(wm, tu * ${S.scale}).g; bM = 0.; bE = vec3(0.);
+      ${S.ashlar ? `{ vec2 a = tu / vec2(1.25, .6); a.x += step(1., mod(a.y, 2.)) * .5; vec2 c = floor(a), g = abs(fract(a) - .5); C *= .84 + .3 * h21(c + 3.); float j = smoothstep(.475, .492, max(g.x, g.y * .985)); C *= 1. - j * .45 * smoothstep(80., 20., far); }` : ''}
+      C *= tone;
+      vec2 cell = floor(vB), b = fract(vB); float rnd = h21(cell + seed * 17.3); vec4 win = vec4(${S.win.map(x => x.toFixed(3)).join(',')});
+      float has = step(.5, bw) * step(0., wP.y); vec2 px = fwidth(vB) * .75;
+      vec2 ins = smoothstep(win.xy - px, win.xy + px, b) * smoothstep(win.zw + px, win.zw - px, b); float W = ins.x * ins.y * has;
+      float yf = b.y; if (yf < win.y && has > .5) C *= ${v3(S.span)};
+      // weather: streaks under sills and roof edge, damp at the foot, soft large stains
+      float st = vn(vec2(tu.x * 2.6, wP.y * .22)); C *= 1. - .3 * smoothstep(.52, .9, st) * smoothstep(win.y, 0., yf) ; C *= mix(1., .62 + .3 * vn(tu * vec2(1.7, .8)), smoothstep(1.3, .0, wP.y)); C *= .88 + .24 * fbm(tu * .17 + seed * 9.);
+      vec3 wall = C; bN = normalize(T * nm.x * .9 + vec3(0., nm.y * .9, 0.) + N * max(nm.z, .3));
+      if (W > .003) {
+        vec3 V = normalize(wP - cameraPosition); float vn_ = max(dot(V, -N), .04); vec2 size = vec2(bw, ${FLOOR.toFixed(2)}), o = vec2(dot(V, T), V.y) / vn_ * ${S.depth.toFixed(2)};
+        vec2 q = b + o / size; vec3 c; float shade = 1.; vec2 lo = win.xy, hi = win.zw;
+        float ln = dot(sunDir, N); vec2 sh = vec2(dot(sunDir, T), sunDir.y) / max(ln, .08) * ${S.depth.toFixed(2)} / size;
+        if (q.x > lo.x && q.x < hi.x && q.y > lo.y && q.y < hi.y) {
+          vec2 u = (q - lo) / (hi - lo); float pn = ${S.panes.toFixed(1)}; vec2 pc = vec2(fract(u.x * pn), u.y), md = vec2(min(pc.x, 1. - pc.x) / pn, min(u.y, 1. - u.y)) * (hi - lo) * size; float tr = abs(u.y - .7) * (hi.y - lo.y) * size.y, aw = fwidth(b.x) * bw * .8;
+          float fr = smoothstep(.055 + aw, .055 - aw * .5, min(md.x, min(md.y, tr))); float pr = h21(cell * 3.1 + floor(u.x * pn) + seed);
+          vec3 inside = vec3(.018, .022, .026) + vec3(.05, .047, .04) * vn(u * vec2(5., 3.) + rnd * 40.) * u.y; float cur = step(.62, pr) * step(1. - .25 - pr * .6, u.y); inside = mix(inside, mix(vec3(.42, .38, .3), vec3(.3, .16, .12), step(.88, pr)) * (.6 + .4 * sin(u.x * 90.)), cur * .7);
+          c = mix(inside, ${v3(S.frame)} * .75, fr); bR = mix(.06 + .1 * step(.8, pr), .55, fr); bM = mix(.5 * (1. - cur * .6), 0., fr); bN = normalize(N + T * (h21(cell + 5.) - .5) * .05 * (1. - fr));
+          vec2 qs = q + sh; shade = (qs.x > lo.x && qs.x < hi.x && qs.y < hi.y && ln > 0.) ? 1. : .5; if (fr < .5) c = mix(c, c * 1.6 + vec3(.03, .045, .06), .6 * (1. - cur));
+          float on = step(1. - ${S.lit}, fract(rnd * 7.7 + seed)) * step(.18, pr); vec3 lamp = mix(vec3(1., .72, .4), vec3(.82, .92, 1.), step(.72, fract(rnd * 13.1))); bE = lamp * on * night * (1. - fr) * (.55 + .45 * u.y) * (1. - cur * .55) * .95;
+        } else { bool side = q.x <= lo.x || q.x >= hi.x; c = wall * (side ? .8 : q.y >= hi.y ? .5 : 1.12); bN = side ? (q.x <= lo.x ? T : -T) : vec3(0., q.y >= hi.y ? -1. : 1., 0.); shade = side ? .85 : 1.; bR = .85; }
+        C = mix(wall, c * shade, W);
+      }
+      diffuseColor.rgb = C * mix(1., .72, wet);`);
+    F(s, '#include <roughnessmap_fragment>', 'float roughnessFactor = bR;'); F(s, '#include <metalnessmap_fragment>', 'float metalnessFactor = bM;');
+    F(s, '#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.)).xyz);'); F(s, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;');
+  });
+}
+
+// Real geometry that breaks up the walls near the rider: sunshades, sills, balconies with railings, air conditioners, pipes, vents, plinth.
+export function wallDetails(g, a, p, b, n, rand) {
+  const l = Math.hypot(p[0] - a[0], p[1] - a[1]); if (l < 2.6) return; const ux = (p[0] - a[0]) / l, uz = (p[1] - a[1]) / l, nx = uz, nz = -ux, S = STYLE[b.s], bw = l / Math.max(1, n), H = b.lv * FLOOR + 0.5;
+  const at = (s, y, o, w, h, d, c) => g.box(a[0] + ux * s + nx * o, y, a[1] + uz * s + nz * o, w, h, d, c, ux, uz), CON = b.s === 'hostel' ? '#cfc4b0' : b.s === 'stone' ? '#dcc6a0' : '#c9c0b0', IRON = '#4b4f52';
+  at(l / 2, 0, 0.1, l + 0.2, 0.42, 0.24, '#a39b8c');
+  for (let i = 0; i < n; i++) for (let k = 0; k < b.lv; k++) {
+    const x0 = (i + S.win[0]) * bw, x1 = (i + S.win[2]) * bw, m = (x0 + x1) / 2, w = x1 - x0, y = k * FLOOR, top = y + S.win[3] * FLOOR, sill = y + S.win[1] * FLOOR, q = rand();
+    if (b.s === 'hostel' && k && i % 2 === 0) { // balcony
+      const bwid = bw * 0.86; at(m, y - 0.08, 0.62, bwid, 0.14, 1.24, CON); at(m, y + 0.06, 1.17, bwid, 0.86, 0.14, '#a2583f'); at(m, y + 0.92, 1.17, bwid + 0.06, 0.08, 0.22, CON); for (const e of [-1, 1]) at(m + e * bwid / 2.07, y + 0.06, 0.6, 0.14, 0.86, 1.1, '#a2583f');
+      if (q > 0.6) at(m + (q - 0.8) * 2, y + 0.45, 1.24, 0.55, 0.62, 0.03, ['#b5473f', '#3f6aa8', '#d9d4c6', '#c99a3a', '#4f7d58'][q * 50 % 5 | 0]);
+    } else if (b.s !== 'glass') at(m, top + 0.04, 0.3, w + 0.3, 0.09, 0.6, CON);
+    at(m, sill - 0.07, 0.05, w + 0.12, 0.07, 0.14, CON);
+    if (q < 0.16 && b.s !== 'glass') { const s = x0 + 0.5; at(s, sill - 0.72, 0.32, 0.86, 0.58, 0.34, '#d9d8d2'); at(s - 0.1, sill - 0.66, 0.495, 0.46, 0.46, 0.012, '#54585a'); at(s, sill - 0.76, 0.2, 0.9, 0.04, 0.4, IRON); }
+    if (q > 0.95) at(x1 + 0.12, top - 0.3, 0.02, 0.24, 0.24, 0.05, '#77736a');
+  }
+  for (let i = 1; i < n; i += 5) { at(i * bw, 0, 0.11, 0.11, H, 0.11, b.s === 'house' ? '#8f8a80' : '#7f7b73'); for (let y = 1.6; y < H; y += 2.4) at(i * bw, y, 0.09, 0.19, 0.05, 0.15, '#6b675f'); }
+  if (n > 3 && rand() < 0.5) { const s = (1.5 + (rand() * (n - 2) | 0)) * bw + bw * 0.42; at(s, 0.7, 0.16, 0.42, 0.62, 0.22, '#8b9396'); at(s, 1.3, 0.1, 0.05, 1.5, 0.05, '#3b3d3f'); }
+}
+
+export function entrance(g, G, x, z, nx, nz, w) { // steps, pillars, canopy and glass doors under the main name board
+  const ux = -nz, uz = nx, at = (s, y, o, a, h, d, c, q = g) => q.box(x + ux * s + nx * o, y, z + uz * s + nz * o, a, h, d, c, ux, uz);
+  for (let k = 0; k < 3; k++) at(0, 0, 1.35 + (2 - k) * 0.32, w + 1.2, 0.14 * (k + 1), 0.34 + (k === 2 ? 1.6 : 0) * 1, '#b9ad98'); at(0, 0, 0.7, w + 1.2, 0.42, 1.5, '#b9ad98');
+  at(0, 2.86, 1.3, w + 1.4, 0.2, 2.9, '#cbc1ae'); at(0, 2.8, 2.72, w + 1.4, 0.32, 0.1, '#a9553c'); for (const s of [-1, 1]) at(s * (w / 2 + 0.3), 0.4, 2.45, 0.32, 2.46, 0.32, '#c5bba8');
+  at(0, 0.42, 0.06, w * 0.62, 2.35, 0.1, '#2c3a40', G); for (const s of [-1, 0, 1]) at(s * w * 0.31, 0.42, 0.13, 0.09, 2.4, 0.09, '#5b4634'); at(0, 2.72, 0.13, w * 0.62, 0.09, 0.09, '#5b4634');
+}

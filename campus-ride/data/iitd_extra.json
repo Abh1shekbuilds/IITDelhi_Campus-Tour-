@@ -1,0 +1,40 @@
+{
+ "buildings": {
+  "w44408525": {"lv": 7, "style": "academic", "model": "main", "name": "Main Building"},
+  "w358757485": {"skip": true},
+  "w1097568674": {"lv": 2, "style": "stone", "model": "dogra", "name": "Dogra Hall"},
+  "w272259457": {"lv": 3, "style": "stone", "model": "library", "name": "Central Library"},
+  "r19120455": {"lv": 4, "style": "modern", "model": "lhc", "name": "Lecture Hall Complex"},
+  "w1282057205": {"skip": true},
+  "w1088204564": {"lv": 6, "style": "modern", "model": "round"}, "w1088204565": {"lv": 6, "style": "modern"}, "w272259458": {"model": "none"}, "w1095293723": {"lv": 3, "style": "hostel", "name": "Mittal Sports Complex", "model": "sports"}, "w1088202869": {"lv": 7, "style": "glass", "name": "Research and Innovation Park"},
+  "w358870961": {"style": "hostel", "name": "Aravali Hostel"}, "w358870962": {"style": "hostel", "name": "Karakoram Hostel"}, "w358870963": {"style": "hostel", "name": "Nilgiri Hostel"},
+  "w543282135": {"style": "hostel"}, "w358870958": {"style": "hostel", "name": "Udaigiri Hostel"}, "w358870959": {"style": "hostel", "name": "Girnar Hostel"},
+  "w256266967": {"style": "hostel", "name": "Satpura Hostel"}, "w1527964005": {"style": "hostel"}, "w1527964006": {"style": "hostel"},
+  "w351840871": {"lv": 3, "style": "stone", "name": "Student Activity Centre"}, "w351840888": {"lv": 2, "style": "stone", "name": "Student Activity Centre (south wing)"},
+  "w351868204": {"sign": false}, "w352448510": {"sign": false},
+  "w510352448": {"name": "Focus Incubation Centre"}, "w353755371": {"name": "Main Guest House (Amaltas)"}, "w649533941": {"name": "School of Information Technology"}, "w272261119": {"lv": 4, "style": "glass", "name": "Bharti School"},
+  "w351840823": {"name": "Shivalik Hostel West Wing"}, "w351840825": {"name": "Shivalik Hostel East Wing"}, "w351840828": {"name": "Shivalik Hostel North Wing"}, "w351840829": {"name": "Shivalik Hostel South Wing"},
+  "w358768033": {"lv": 2}, "w1088204568": {"lv": 1}, "w351868136": {"lv": 3, "style": "hostel"}
+ },
+ "add": [{"id": "photo-main-front", "lv": 3, "model": "mainFront", "r": [285.7, -28.9, 309.5, 25.8, 256.3, 46.3, 258.9, 17.4, 281.1, 9.3, 269.5, -22.8]}],
+ "bigTrees": [[297.5, -33.5, 1.75], [293, -39.5, 1.55]],
+ "clear": [[305, -14, 17], [312, 8, 14]],
+ "places": {"Shiru Cafe, IIT Delhi": "Shiru Cafe", "Rajdhani Chatkare Foods, IIT Delhi": "Rajdhani Chatkare Foods"},
+ "start": [622, -53, 700, -112],
+ "gate": {"x": 649.5, "z": -69.5, "dx": -0.81, "dz": 0.586, "sign": "IIT DELHI", "number": "1", "lines": ["भारतीय प्रौद्योगिकी संस्थान दिल्ली", "INDIAN INSTITUTE OF TECHNOLOGY DELHI"]},
+ "oat": {"x": -360, "z": -10, "dx": 0.813, "dz": 0.582},
+ "stops": [
+  {"n": "Main Building", "x": 317, "z": 8, "view": [322.5, -19.5], "look": [294, -9], "t": "Sandstone front wing below the tall finned block"},
+  {"n": "Dogra Hall", "b": "w1097568674", "t": "The hall under one great shell roof with a sharp point"},
+  {"n": "Central Library", "b": "w272259457", "t": "Sandstone floors above a raised entrance with a pink ramp"},
+  {"n": "Lecture Hall Complex", "b": "r19120455", "t": "Curved glass entrance between pale stone wings"},
+  {"n": "Academic Complex East", "b": "w1088204564", "t": "The round glass corner under a disc roof"},
+  {"n": "Bharti School", "b": "w272261119", "t": "Telecom technology and management"},
+  {"n": "Athletics Ground", "x": 60, "z": 151, "t": "The running track beside the workshops"},
+  {"n": "Research and Innovation Park", "b": "w1088202869", "t": "South of the sports grounds"},
+  {"n": "Open Air Theatre", "x": -345, "z": 5, "t": "Curved seating beside the Student Activity Centre"},
+  {"n": "Nilgiri Hostel", "b": "w358870963", "t": "One of three hostels in a row on the west side"},
+  {"n": "Kumaon Hostel", "b": "w543282135", "t": "The north-west corner of campus"},
+  {"n": "Girnar Hostel", "b": "w358870959", "t": "The hostels by the Outer Ring Road"}
+ ]
+}
