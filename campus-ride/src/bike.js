@@ -46,9 +46,14 @@ function mergeGroup(group) { // one mesh per material: about 20 draw calls for t
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; group.add(q); }
 }
 
+// How far the bike tips over in a turn. This is only for show: steering does not read it.
+// A held key always asks for the tightest turn (8.6 m/s2 sideways), which would mean 41 degrees. Campus riding looks right at 25.
+const MAX_LEAN = 25 * Math.PI / 180, LEAN_SHARE = MAX_LEAN / Math.atan(8.6 / 9.81), LEAN_PACE = 8; // pace 8: nearly full lean after about half a second
+export const TREAD = 0.045; // metres from the middle of the tyre to the edge of its tread
+
 export class Rider {
-  constructor(world) { this.w = world; this.x = 0; this.z = 0; this.h = 0; this.v = 0; this.steer = 0; this.lean = 0; this.pitch = 0; this.hit = 0; this.spin = 0; this.surface = 'road'; this.dist = 0; }
-  place(x, z, h) { this.x = x; this.z = z; this.h = h; this.v = this.steer = this.lean = 0; }
+  constructor(world) { this.w = world; this.x = 0; this.z = 0; this.h = 0; this.v = 0; this.steer = 0; this.lean = 0; this.leanV = 0; this.pitch = 0; this.hit = 0; this.spin = 0; this.surface = 'road'; this.dist = 0; }
+  place(x, z, h) { this.x = x; this.z = z; this.h = h; this.v = this.steer = this.lean = this.leanV = 0; }
   update(dt, k) { let t = Math.min(dt, 0.1); while (t > 1e-6) { const s = Math.min(t, 1 / 120); this.step(s, k); t -= s; } }
   step(dt, k) {
     const max = (k.boost ? 33 : 21) * (this.surface === 'grass' ? 0.55 : 1), a = this.v; // metres per second: 21 = 76 km/h
@@ -62,7 +67,9 @@ export class Rider {
     this.steer += clamp(want - this.steer, -2.6 * dt, 2.6 * dt) * (Math.abs(want) < Math.abs(this.steer) ? 1.6 : 1); this.steer = clamp(this.steer, -0.62, 0.62);
     const yaw = this.v / 1.42 * Math.tan(this.steer); this.h -= yaw * dt; // turn right = heading goes down
     this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt; this.dist += Math.abs(this.v) * dt; this.spin += this.v / 0.327 * dt;
-    this.lean = lerp(this.lean, Math.atan(this.v * yaw / 9.81), 1 - Math.exp(-9 * dt)); this.pitch = lerp(this.pitch, clamp((this.v - a) / dt * -0.006, -0.05, 0.08), 1 - Math.exp(-7 * dt));
+    const tip = clamp(Math.atan(this.v * yaw / 9.81) * LEAN_SHARE, -MAX_LEAN, MAX_LEAN); // a spring without overshoot: starts gently, settles gently
+    this.leanV += ((tip - this.lean) * LEAN_PACE * LEAN_PACE - this.leanV * 2 * LEAN_PACE) * dt; this.lean += this.leanV * dt;
+    this.pitch = lerp(this.pitch, clamp((this.v - a) / dt * -0.006, -0.05, 0.08), 1 - Math.exp(-7 * dt));
     this.collide();
   }
   push(nx, nz, depth) { // move out of an obstacle and lose the speed that was going into it

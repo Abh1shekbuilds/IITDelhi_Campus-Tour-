@@ -36,6 +36,11 @@ Not measured: Intel Iris Xe, phones, Ultra. The runs that were meant for the Int
 ## Regression test
 All 12 landmarks register and are saved. 60 random rides crossed no wall. Every tree checked has its collision point on its trunk. Camera, time, rain, map and all four levels work with an empty console.
 
+## Bike lean
+The bike tipped to 41 degrees in every turn above about 15 km/h, and its front wheel sank up to 12 cm into the road. It now leans up to 25 degrees, eases in over about half a second, and rolls on the edge of its tyres (within about 1.5 cm of the road). Steering is unchanged: 24 rides with the same key presses end in exactly the same place as before. Files: `bike.js`, `main.js`.
+
+Known: hard braking, or riding fast onto grass, still dips the front wheel 3 to 4 cm.
+
 ## Still to do in version 3
 Physical sky and moving clouds, screen-space reflections and puddles that grow, temporal anti-aliasing, better raymarched light, new grass and tree detail changes, reflection probes, new building types, motorcycle and rider detail, camera and photo modes, walkers, sound, new settings menu, built-in speed test.
 

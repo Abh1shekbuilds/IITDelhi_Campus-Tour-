@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, closest, cross } from './geo.js';
 import { buildWorld, drawMap } from './world.js';
-import { bikeModel, Rider, Sound } from './bike.js';
+import { bikeModel, Rider, Sound, TREAD } from './bike.js';
 import { loadLibrary, uni, stats as TEX } from './rendering/library.js';
 import { Sky, TIMES } from './rendering/sky.js';
 import { Pipeline } from './rendering/post.js';
@@ -105,7 +105,9 @@ async function main() {
     // wheels touch the ground: height is read under each wheel, the body follows on a spring
     const b = bike, v = Math.abs(P.v), sx = Math.sin(P.h), sz = Math.cos(P.h), yf = W.heightAt(P.x + sx * 0.74, P.z + sz * 0.74) + W.bumpAt(P.x + sx * 0.74, P.z + sz * 0.74), yr = W.heightAt(P.x - sx * 0.68, P.z - sz * 0.68) + W.bumpAt(P.x - sx * 0.68, P.z - sz * 0.68), ground = (yf + yr) / 2, rough = P.surface === 'grass' ? (Math.sin(P.dist * 3.1) + Math.sin(P.dist * 7.3) * 0.5) * 0.012 * clamp(v / 8, 0, 1) : 0;
     for (let q = 0, h = Math.min(dt, 0.1) / 4; q < 4; q++) { vy += ((ground + rough - sy) * 260 - vy * 19) * h; sy += vy * h; } if (Math.abs(sy - ground) > 0.12) sy = ground + Math.sign(sy - ground) * 0.12;
-    b.root.position.set(P.x, sy, P.z); b.root.rotation.y = P.h; b.body.rotation.z = P.lean; b.body.rotation.x = P.pitch - Math.atan2(yf - yr, 1.42); b.front.rotation.y = -P.steer * 0.9; b.fw.rotation.x = b.rear.rotation.x = P.spin; b.fw.position.y = 0.327 + clamp(ground - sy, -0.05, 0.05); b.rear.position.y = 0.327 + clamp(ground - sy, -0.05, 0.05); b.rider.rotation.z = P.lean * 0.12; b.rider.position.y = clamp((ground - sy) * 0.4, -0.03, 0.03); b.rider.rotation.x = clamp(-P.pitch * 0.8, -0.05, 0.05); b.head.rotation.z = -P.lean * 0.55; b.head.rotation.y = -P.steer * 0.8; b.tail.emissiveIntensity = k.brake || (k.back && P.v > 0) ? 6 : 0.6 + uni.night.value;
+    // Lean without sinking: the bike rolls on the edge of its tyres. A turned front wheel also swings to the low side, so the nose lifts by the same amount.
+    const dip = 0.32 * Math.sin(P.steer * 0.9) * Math.sin(P.lean);
+    b.root.position.set(P.x, sy, P.z); b.root.rotation.y = P.h; b.body.rotation.z = P.lean; b.body.rotation.x = P.pitch - Math.atan2(yf - yr + dip, 1.42); b.body.position.y = TREAD * Math.abs(Math.sin(P.lean)) + dip * 0.48; b.front.rotation.y = -P.steer * 0.9; b.fw.rotation.x = b.rear.rotation.x = P.spin; b.fw.position.y = 0.327 + clamp(ground - sy, -0.05, 0.05); b.rear.position.y = 0.327 + clamp(ground - sy, -0.05, 0.05); b.rider.rotation.z = P.lean * 0.12; b.rider.position.y = clamp((ground - sy) * 0.4, -0.03, 0.03); b.rider.rotation.x = clamp(-P.pitch * 0.8, -0.05, 0.05); b.head.rotation.z = -P.lean * 0.55; b.head.rotation.y = -P.steer * 0.8; b.tail.emissiveIntensity = k.brake || (k.back && P.v > 0) ? 6 : 0.6 + uni.night.value;
     // camera: springs, look-ahead into turns, collision with walls, wider view at speed
     if (!drag && v > 2) { orbit *= Math.exp(-2.2 * dt); tilt *= Math.exp(-2.2 * dt); } const dh = Math.atan2(Math.sin(P.h - camH), Math.cos(P.h - camH)); camH += dh * (1 - Math.exp(-(3 + v * 0.09) * dt)); lead = spring(lead, first ? 0 : -P.steer * clamp(v / 9, 0, 1) * 5, 3, dt); cy = first ? sy : spring(cy, sy, 7, dt); const a = camH + orbit, fx1 = Math.sin(a), fz = Math.cos(a);
     if (!playing) { const T = stops[0] || { tx: 0, tz: 0 }, q = 1.72 + Math.sin(t * 0.045) * 0.5, r = 46; wantE.set(T.tx + Math.sin(q) * r, 5.2, T.tz + Math.cos(q) * r); wantL.set(T.tx - 6, 10, T.tz); first = true; }
