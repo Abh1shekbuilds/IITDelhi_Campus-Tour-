@@ -46,6 +46,7 @@ The project contains no official logos, because they belong to their owners.
 | `src/optimization/` | Quality levels and automatic speed control |
 | `src/textures.js`, `src/geo.js` | Lettering and signs, geometry helpers |
 | `tools/prep_assets.py`, `tools/bake_trees.py` | Make the files in `assets/` from the original downloads |
+| `tools/repair_branches.py` | Rebuilds broken branches. Run it once after `bake_trees.py` |
 | `tools/bake_maps.py` | Makes the gravel material and the brick and paver height maps |
 
 ## Credits

@@ -39,7 +39,19 @@ All 12 landmarks register and are saved. 60 random rides crossed no wall. Every 
 ## Bike lean
 The bike tipped to 41 degrees in every turn above about 15 km/h, and its front wheel sank up to 12 cm into the road. It now leans up to 25 degrees, eases in over about half a second, and rolls on the edge of its tyres (within about 1.5 cm of the road). Steering is unchanged: 24 rides with the same key presses end in exactly the same place as before. Files: `bike.js`, `main.js`.
 
-Known: hard braking, or riding fast onto grass, still dips the front wheel 3 to 4 cm.
+## Wheels stay on the road
+Hard braking, and riding fast onto grass, tilted the whole bike and pushed the front wheel up to 6.5 cm into the road. The suspension now moves instead. In seven tests (steady, hard brake, brake in a turn, boost, fast onto grass) both wheels stay within 0.6 cm of the ground. File: `main.js`.
+
+## Tree branches rebuilt
+The tree file itself was damaged: `bake_trees.py` had broken the upper branches into 200 to 460 loose slivers for each tree. The missing trunks had hidden this. `tools/repair_branches.py` keeps the sound part of each trunk and regrows joined, tapering branches from it to the leaf clusters, using the slivers as a guide.
+
+| Tree | Loose pieces before | Now | Triangles near (before) | Triangles middle (before) |
+|---|---|---|---|---|
+| Neem | 218 | Trunk and 46 joined branches | 1,962 (2,788) | 366 (461) |
+| Rain tree, gulmohar | 215 | Trunk and 74 joined branches | 2,349 (1,974) | 430 (195) |
+| Peepal | 466 | Trunk and 78 joined branches | 3,092 (2,680) | 523 (388) |
+
+Limits: the thinnest twigs are left out of the middle-distance trees. Branches above the sound part of the trunk are a reconstruction, not the original scan.
 
 ## Still to do in version 3
 Physical sky and moving clouds, screen-space reflections and puddles that grow, temporal anti-aliasing, better raymarched light, new grass and tree detail changes, reflection probes, new building types, motorcycle and rider detail, camera and photo modes, walkers, sound, new settings menu, built-in speed test.

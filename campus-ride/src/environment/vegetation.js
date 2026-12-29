@@ -34,7 +34,7 @@ export async function loadTrees() {
       if (S.bush) return; // wood
       if (sq) { out['wood' + L] = new THREE.CylinderGeometry(0.05, 0.17, m.h * 0.9, L ? 5 : 9, L ? 1 : 5).translate(0, m.h * 0.45, 0); return; }
       const [v, i, n] = m['wood' + L], q = f32(v), w = new THREE.BufferGeometry(), wp = new Float32Array(n * 3), wn = new Float32Array(n * 3), wu = new Float32Array(n * 2); for (let e = 0; e < n; e++) { wp.set(q.subarray(e * 8, e * 8 + 3), e * 3); wn.set(q.subarray(e * 8 + 3, e * 8 + 6), e * 3); wu.set(q.subarray(e * 8 + 6, e * 8 + 8), e * 2); }
-      w.setAttribute('position', new THREE.BufferAttribute(wp, 3)); w.setAttribute('normal', new THREE.BufferAttribute(wn, 3)); w.setAttribute('uv', new THREE.BufferAttribute(wu, 2)); { const x = n < 65536 ? new Uint16Array(b, i[0], i[1]) : new Uint32Array(b, i[0], i[1]), k = [], D = (p, q) => Math.hypot(wp[p * 3] - wp[q * 3], wp[p * 3 + 1] - wp[q * 3 + 1], wp[p * 3 + 2] - wp[q * 3 + 2]); for (let e = 0; e < x.length; e += 3) { const l = [D(x[e], x[e + 1]), D(x[e + 1], x[e + 2]), D(x[e + 2], x[e])], hi = Math.max(...l), y = (wp[x[e] * 3 + 1] + wp[x[e + 1] * 3 + 1] + wp[x[e + 2] * 3 + 1]) / 3; if (S.src !== 'rain' || y < 3 || hi < 1.5) k.push(x[e], x[e + 1], x[e + 2]); } w.setIndex(k); } // the filter drops stray long splinters left by simplification
+      w.setAttribute('position', new THREE.BufferAttribute(wp, 3)); w.setAttribute('normal', new THREE.BufferAttribute(wn, 3)); w.setAttribute('uv', new THREE.BufferAttribute(wu, 2)); w.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(b, i[0], i[1]) : new Uint32Array(b, i[0], i[1]), 1));
       out['wood' + L] = w;
     });
     out.half = m.half; T[k] = out;
