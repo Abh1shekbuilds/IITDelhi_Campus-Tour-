@@ -39,7 +39,8 @@ The project contains no official logos, because they belong to their owners.
 | `src/world.js` | Roads, buildings, trees, lamps, ground |
 | `src/landmarks.js` | Hand-built models |
 | `src/signs.js` | Name boards and logo slots |
-| `src/bike.js` | Bike model, physics, sound |
+| `src/bike-model.js` | Bike and rider model |
+| `src/bike.js` | Bike physics and sound |
 | `src/main.js` | Camera, light, controls, panels |
 | `src/rendering/` | Materials, sky, sun shadows, light shafts and final picture |
 | `src/environment/` | Ground, walls, trees, grass, particles, street life |

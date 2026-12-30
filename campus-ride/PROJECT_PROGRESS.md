@@ -53,8 +53,15 @@ The tree file itself was damaged: `bake_trees.py` had broken the upper branches 
 
 Limits: the thinnest twigs are left out of the middle-distance trees. Branches above the sound part of the trunk are a reconstruction, not the original scan.
 
+## Rider and bike rebuilt
+New file `bike-model.js`; `bike.js` keeps only riding and sound. Riding and cameras are unchanged: 24 rides with the same key presses end in exactly the same place.
+- **Rider:** full-face helmet with visor and vents, jacket, gloves with fingers, jeans, boots, and a backpack with pockets, straps and a bottle. The arms bend so the hands stay on the grips when the handlebar turns.
+- **Bike:** spoked wheels with tread and drilled brake discs, springs, finned engine, shaped tank and seat, thin mudguards, cables, levers, reflector headlight, and a speedometer needle that shows the real speed.
+- **Speed (RTX 3050, 1080p, no frame limit, one run each):** High 99 FPS (was 105), Medium 144 (158), Low 256 (276).
+- **Limits:** the rider is hidden in the Rider camera, as before. The mirrors do not show the road behind. The legs do not move.
+
 ## Still to do in version 3
-Physical sky and moving clouds, screen-space reflections and puddles that grow, temporal anti-aliasing, better raymarched light, new grass and tree detail changes, reflection probes, new building types, motorcycle and rider detail, camera and photo modes, walkers, sound, new settings menu, built-in speed test.
+Physical sky and moving clouds, screen-space reflections and puddles that grow, temporal anti-aliasing, better raymarched light, new grass and tree detail changes, reflection probes, new building types, camera and photo modes, walkers, sound, new settings menu, built-in speed test.
 
 ---
 
