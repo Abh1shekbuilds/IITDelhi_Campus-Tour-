@@ -60,8 +60,35 @@ New file `bike-model.js`; `bike.js` keeps only riding and sound. Riding and came
 - **Speed (RTX 3050, 1080p, no frame limit, one run each):** High 99 FPS (was 105), Medium 144 (158), Low 256 (276).
 - **Limits:** the rider is hidden in the Rider camera, as before. The mirrors do not show the road behind. The legs do not move.
 
+## Sky, light and rain
+| Technique | Now | Files | Limits |
+|---|---|---|---|
+| Physical sky | Sunlight scattered by air and haze (Rayleigh and Mie), sun, moon and stars. Replaces four sky photos | `rendering/sky.js` | The sun's path is chosen to light the buildings well. It is not Delhi's real path |
+| Clouds | Raymarched, drifting, with moving shadows on the ground from the same cloud map | `rendering/sky.js`, `shadows.js` | One cloud type |
+| Time and weather | T and V now change gradually. Fog, sunlight, reflections and exposure follow one clock | `main.js`, `sky.js` | |
+| Light in the air | Sun rays use the sharp shadow map near the bike. Glow around lamps and in the headlight beam | `rendering/post.js` | No light from lamps through leaves |
+| Wet roads | Roads darken in seconds, puddles fill in about 30 seconds and dry last. Ripples and tyre spray | `terrain.js`, `particles.js`, `library.js` | Puddles on roads only. Rain also falls under roofs |
+| Screen-space reflections | Puddles and wet asphalt mirror the scene; the sky map fills the gaps. Off on Low | `rendering/post.js` | Things outside the picture are not mirrored |
+
+## Release checks (30 Dec 2026)
+Built-in speed test, normal display timing (120 Hz):
+
+| Chip and level | Average | Slowest place while riding |
+|---|---|---|
+| RTX 3050, Ultra, 1920 x 1080 | 74 FPS | 56 FPS |
+| RTX 3050, High, 1920 x 1080 | 96 FPS | 81 FPS |
+| RTX 3050, Medium, 1600 x 900 | 117 FPS | near the screen limit |
+| RTX 3050, Low, 1280 x 720 | 120 FPS | screen limit |
+| Intel UHD, Low, automatic resolution (878 x 494) | 36 FPS (original: 37) | one place tested |
+
+- Surface noise now comes from a texture, and ground hidden by roads is skipped. This paid for the new effects.
+- Fixed: a 295 ms freeze when night or rain first appeared.
+- All 12 landmarks checked by eye. Landmark saving, wall collisions and steering are unchanged.
+- Phone layout and touch buttons checked in emulation, upright and sideways.
+- Not done: a real phone, Intel Iris Xe, other browsers.
+
 ## Still to do in version 3
-Physical sky and moving clouds, screen-space reflections and puddles that grow, temporal anti-aliasing, better raymarched light, new grass and tree detail changes, reflection probes, new building types, camera and photo modes, walkers, sound, new settings menu, built-in speed test.
+Temporal anti-aliasing, new grass and tree detail changes, reflection probes, new building types, camera and photo modes, walkers, sound, new settings menu.
 
 ---
 

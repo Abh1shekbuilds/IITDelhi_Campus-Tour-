@@ -1,6 +1,7 @@
 // Game loop, camera, lighting, controls and on-screen panels.
 import * as THREE from 'three';
 import { clamp, lerp, closest, cross } from './geo.js';
+import { Benchmark } from './optimization/benchmark.js';
 import { buildWorld, drawMap } from './world.js';
 import { Rider, Sound, TREAD } from './bike.js';
 import { bikeModel } from './bike-model.js';
@@ -24,26 +25,31 @@ async function main() {
   let Q = LEVELS.Medium, pipe; const gov = new Governor(() => { applySteps(); resize(); });
   const resize = () => { const k = Math.min(devicePixelRatio || 1, Q.h / Math.min(innerHeight, innerWidth * 0.8), 2) * gov.scale; renderer.setPixelRatio(k); renderer.setSize(innerWidth, innerHeight, false); if (pipe) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); pipe.size(s.x, s.y); } cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', resize);
 
-  await tick('Loading materials', 0.03); const sky = new Sky(renderer, scene); await Promise.all([loadLibrary(renderer, k => { bar.style.width = 3 + k * 25 + '%'; }), sky.load()]);
+  await tick('Loading materials', 0.03); const sky = new Sky(renderer, scene); await Promise.all([loadLibrary(renderer, k => { bar.style.width = 3 + k * 25 + '%'; })]);
   await tick('Reading the map', 0.3);
   const res = await fetch('data/campus.json'); if (!res.ok) throw new Error('The map file did not load (' + res.status + ')');
   const D = await res.json(); $('title').textContent = D.title; document.title = 'Campus Ride: ' + D.title;
 
   // ---- light and world --------------------------------------------------------------------------------------------
   const shade = new SunShadows(scene), sun = shade.sun;
-  const W = await buildWorld(scene, D, tick), bike = bikeModel(), P = new Rider(W), snd = new Sound(), fx = new Particles(scene); scene.add(bike.root); pipe = new Pipeline(renderer, scene, cam, sun); W.forest.shade = shade;
+  const W = await buildWorld(scene, D, tick), bike = bikeModel(), P = new Rider(W), snd = new Sound(), fx = new Particles(scene); scene.add(bike.root); pipe = new Pipeline(renderer, scene, cam, sun); W.forest.shade = shade; pipe.head = bike.lamp;
   const spots = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffc98a', 0, 26, 1.6); scene.add(l); return l; }); // only the three nearest lamps are real lights
   let time = 1;
-  const setTime = i => { shade.dirty = true;
-    time = (i + TIMES.length) % TIMES.length; const T = TIMES[time], wet = fx.wetGoal; sky.set(wet ? { ...T, over: 1, i: T.i * 0.28, gain: T.gain * 0.55, tint: '#c3c9cf', fog: T.night > 0.9 ? '#12161f' : '#9aa1a5', density: T.density * 2, haze: 0.4, env: T.env * 1.25 } : T);
-    scene.fog.color.set(sky.U.fog.value); scene.fog.density = wet ? T.density * 2 : T.density; sun.color.set(T.c); sun.intensity = T.i * (wet ? 0.28 : 1); renderer.toneMappingExposure = T.exp;
-    W.mats.sign.emissiveIntensity = T.night * 0.4; for (const m of W.boards) m.emissiveIntensity = T.night * 0.5; for (const o of W.night) o.visible = T.night > 0.2; W.night[0].material.color.setScalar(T.night > 0.9 ? 9 : 1.2);
-    bike.lamp.intensity = T.night > 0.9 ? 190 : T.night ? 60 : 0; bike.lens.emissiveIntensity = 0.5 + T.night * 5; pipe.fin.uniforms.sc.value.set(T.c).multiplyScalar(wet ? 0.05 : T.shaft); pipe.air.uniforms.haze.value = wet ? 0.5 : T.haze; pipe.down.uniforms.th.value = T.night > 0.9 ? 0.8 : 2.2; pipe.fin.uniforms.grade.value.set(...(T.night > 0.9 ? [0.94, 0.98, 1.08, 1] : [1.025, 1.0, 0.965, 1.08])); lampT = 0; $('btime').textContent = T.n;
-  };
+  // The clock runs smoothly to the chosen time of day, and the weather follows slowly.
+  let goal = 13, lightT = 0, started = false; const n1 = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+  const applySky = () => { const T = sky.at(sky.hour, sky.over), n = T.night, lampOn = n1(n, 0.5, 0.95); scene.fog.color.copy(T.fog); scene.fog.density = T.density; sun.color.copy(uni.sunCol.value); sun.intensity = 1; renderer.toneMappingExposure = T.exp;
+    W.mats.sign.emissiveIntensity = n * 0.4; for (const m of W.boards) m.emissiveIntensity = n * 0.5; for (const o of W.night) o.visible = lampOn > 0.01; W.night[0].material.color.setScalar(9 * lampOn); W.night[1].material.opacity = lampOn;
+    bike.lamp.intensity = 190 * n1(n, 0.15, 0.95); bike.lens.emissiveIntensity = 0.5 + n * 5; const f = pipe.fin.uniforms; f.sc.value.copy(uni.sunCol.value).multiplyScalar(T.shaft / 4); f.lampC.value.set('#ffc98a').multiplyScalar(lampOn); pipe.beam = n1(n, 0.15, 0.95); pipe.air.uniforms.haze.value = T.haze; pipe.down.uniforms.th.value = lerp(2.2, 0.8, lampOn); f.grade.value.set(lerp(1.025, 0.94, lampOn), lerp(1, 0.98, lampOn), lerp(0.965, 1.08, lampOn), lerp(1.08, 1, lampOn)); return T; };
+  const runSky = dt => { const left = goal - sky.hour, turn = Math.abs(left) > 1e-4, to = fx.wetGoal, dry = sky.over !== to; if (turn) { sky.hour += Math.sign(left) * Math.min(Math.abs(left), dt * Math.max(0.25, Math.min(2.4, Math.abs(left) * 1.6))); shade.dirty = true; } else if (goal >= 24) { goal -= 24; sky.hour = goal; } if (dry) sky.over += clamp(to - sky.over, -dt / 7, dt / 6);
+    const move = turn || dry; if (move) { const T = applySky(); if ((lightT -= dt) <= 0) { lightT = 0.3; sky.light(T); } started = true; } else if (started) { started = false; sky.light(applySky()); } sky.tick(dt, move); };
+  const label = () => { $('btime').textContent = TIMES[time].n; };
+  const setTime = i => { time = (i + TIMES.length) % TIMES.length; goal = TIMES[time].h; while (goal < sky.hour - 1e-3) goal += 24; label(); };
+  // For loading and for tests: jump straight to the end of every slow change.
+  const settle = () => { sky.hour = goal %= 24; sky.over = fx.wetGoal; uni.rain.value = uni.wet.value = uni.pool.value = fx.wetGoal; shade.dirty = true; sky.light(applySky()); sky.redraw(); started = false; lampT = 0; };
   // ---- quality ------------------------------------------------------------------------------------------------------
   let level = store.get().level || guess(renderer), lampT = 0, detailR = 110;
-  const applySteps = () => { const s = gov.step; pipe.steps = s >= 1 ? 0 : Q.steps; pipe.ao = Q.ao && s < 2; const k = s >= 3 ? 0.45 : s >= 2 ? 0.7 : 1; W.grass.set(Q.grass * k | 0, Q.gs); W.litter.set(Q.litter * k | 0, 46); };
-  const setLevel = n => { level = LEVELS[n] ? n : 'Medium'; Q = LEVELS[level]; gov.reset(); pipe.on = Q.post; pipe.samples = Q.samples; pipe.glow = Q.glow; pipe.div = Q.div || (level === 'Medium' ? 3 : 2); shade.set(Q.spans, Q.shadow); pipe.sun = shade.wide; W.forest.near = Q.near; W.forest.mid = Q.mid; W.forest.last.set(1e9, 0, 0); fx.amount(Q.fx); W.life.share = Q.life; detailR = Q.detail; pipe.air.uniforms.vD.value = Math.min(95, Q.spans.at(-1) * 1.15); uni.relief.value = Q.relief; applySteps(); resize(); lodT = 0; $('bqual').textContent = level; };
+  const applySteps = () => { const s = gov.step; pipe.steps = s >= 1 ? 0 : Q.steps; pipe.ao = Q.ao && s < 2; pipe.mirror = s >= 1 ? 0 : Q.mirror; const k = s >= 3 ? 0.45 : s >= 2 ? 0.7 : 1; W.grass.set(Q.grass * k | 0, Q.gs); W.litter.set(Q.litter * k | 0, 46); };
+  const setLevel = n => { level = LEVELS[n] ? n : 'Medium'; Q = LEVELS[level]; gov.reset(); pipe.on = Q.post; pipe.samples = Q.samples; sky.quality(Q.sky); pipe.glow = Q.glow; pipe.div = Q.div || (level === 'Medium' ? 3 : 2); shade.set(Q.spans, Q.shadow); pipe.sun = shade.wide; W.forest.near = Q.near; W.forest.mid = Q.mid; W.forest.last.set(1e9, 0, 0); fx.amount(Q.fx); W.life.share = Q.life; detailR = Q.detail; pipe.air.uniforms.vD.value = Math.min(95, Q.spans.at(-1) * 1.15); uni.relief.value = Q.relief; applySteps(); resize(); lodT = 0; $('bqual').textContent = level; };
 
   // ---- tour stops: each sits on the campus road nearest to its building ----------------------------------------------
   const saved = store.get(), done = new Set(saved.done || []);
@@ -58,15 +64,15 @@ async function main() {
 
   // ---- input --------------------------------------------------------------------------------------------------------
   const down = new Set(), K = { gas: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], brake: ['Space'], boost: ['ShiftLeft', 'ShiftRight'] }, is = k => down.has(k) || (K[k] || []).some(c => down.has(c));
-  let zoom = 1, playing = false, mode = 0, camH = 0, first = true, orbit = 0, tilt = 0, drag = null, muted = false, mapOpen = false; const MODES = ['Behind', 'Far', 'Rider', 'Above'];
-  const act = { KeyC() { mode = (mode + 1) % MODES.length; first = true; $('bcam').textContent = MODES[mode]; }, KeyT() { setTime(time + 1); }, KeyM() { showMap(!mapOpen); }, KeyR() { travel(P.x, P.z, P.x + Math.sin(P.h), P.z + Math.cos(P.h)); }, KeyH() { snd.horn(); }, KeyV() { fx.wetGoal = fx.wetGoal ? 0 : 1; setTime(time); snd.rainLevel(fx.wetGoal); $('brain').textContent = fx.wetGoal ? 'Rain' : 'Dry'; }, KeyG() { const k = Object.keys(LEVELS); setLevel(k[(k.indexOf(level) + 1) % k.length]); save(); }, KeyP() { $('perf').hidden = !$('perf').hidden; }, Escape() { if (mapOpen) showMap(false); } };
+  let bench = null, zoom = 1, playing = false, mode = 0, camH = 0, first = true, orbit = 0, tilt = 0, drag = null, muted = false, mapOpen = false; const MODES = ['Behind', 'Far', 'Rider', 'Above'];
+  const act = { KeyC() { mode = (mode + 1) % MODES.length; first = true; $('bcam').textContent = MODES[mode]; }, KeyT() { setTime(time + 1); }, KeyM() { showMap(!mapOpen); }, KeyR() { travel(P.x, P.z, P.x + Math.sin(P.h), P.z + Math.cos(P.h)); }, KeyH() { snd.horn(); }, KeyV() { fx.wetGoal = fx.wetGoal ? 0 : 1; snd.rainLevel(fx.wetGoal); $('brain').textContent = fx.wetGoal ? 'Rain' : 'Dry'; }, KeyG() { const k = Object.keys(LEVELS); setLevel(k[(k.indexOf(level) + 1) % k.length]); save(); }, KeyP() { $('perf').hidden = !$('perf').hidden; }, KeyB() { if (!$('perf').hidden) bench.show(); }, Escape() { if (mapOpen) showMap(false); } };
   addEventListener('keydown', e => { if (!playing || e.ctrlKey || e.metaKey || e.altKey) return; if (/^(Arrow|Space)/.test(e.code) && !mapOpen) e.preventDefault(); down.add(e.code); if (!e.repeat && act[e.code] && (!mapOpen || /KeyM|Escape/.test(e.code))) act[e.code](); });
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear()); document.addEventListener('visibilitychange', () => { down.clear(); if (document.hidden) save(); });
   const cv = $('view'); cv.addEventListener('wheel', e => { zoom = clamp(zoom * (1 + e.deltaY * 0.0012), 0.7, 2.4); e.preventDefault(); }, { passive: false }); cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (drag) { orbit -= (e.clientX - drag[0]) * 0.006; tilt = clamp(tilt + (e.clientY - drag[1]) * 0.004, -0.25, 0.9); drag = [e.clientX, e.clientY]; } }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => drag = null);
   const press = (id, f) => $(id).addEventListener('click', e => { f(); e.currentTarget.blur(); }); press('bcam', act.KeyC); press('btime', act.KeyT); press('bmap', act.KeyM); press('brain', act.KeyV); press('bqual', act.KeyG); press('mini', act.KeyM); press('shut', act.KeyM); press('again', () => { done.clear(); pick(); save(); showMap(false); }); press('bsnd', () => { muted = !muted; snd.mute(muted); $('bsnd').textContent = muted ? 'Sound off' : 'Sound on'; });
   for (const b of $('touch').children) { const k = b.dataset.k; b.addEventListener('pointerdown', e => { down.add(k); b.setPointerCapture(e.pointerId); e.preventDefault(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => down.delete(k)); }
   if (matchMedia('(pointer:coarse)').matches) { $('touch').hidden = false; document.body.classList.add('touch'); $('keys').hidden = true; $('how').hidden = false; }
-  const save = () => store.set({ done: [...done], at: [P.x, P.z, P.h], time, level });
+  const save = () => bench?.busy || store.set({ done: [...done], at: [P.x, P.z, P.h], time, level });
 
   // ---- maps ---------------------------------------------------------------------------------------------------------
   const pic = drawMap(D, W), mini = $('mini').firstElementChild.getContext('2d'), big = $('big'); let view;
@@ -100,7 +106,7 @@ async function main() {
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), wantE = new THREE.Vector3(), wantL = new THREE.Vector3(), LX = new THREE.Vector3(), LY = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let t = 0, shake = 0, hudT = 0, lodT = 0, sy = 0, vy = 0, cy = 0, lead = 0, perfT = 0, free = null;
   const spring = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
   function frame(dt) {
-    t += dt; uni.time.value = t; uni.gust.value = 0.8 + 0.5 * Math.sin(t * 0.13) + fx.wetGoal * 0.7; const k = { gas: is('gas'), back: is('back'), brake: is('brake'), boost: is('boost'), turn: (is('right') ? 1 : 0) - (is('left') ? 1 : 0) }, live = playing && !mapOpen;
+    t += dt; uni.time.value = t; uni.gust.value = 0.8 + 0.5 * Math.sin(t * 0.13) + uni.rain.value * 0.7; runSky(dt); const k = { gas: is('gas'), back: is('back'), brake: is('brake'), boost: is('boost'), turn: (is('right') ? 1 : 0) - (is('left') ? 1 : 0) }, live = playing && !mapOpen;
     if (live) { P.feel(); P.update(dt, k); if (P.hit) { shake = Math.min(0.4, P.hit * 0.025); snd.bump(P.hit); P.hit = 0; } }
     snd.update(P.v, k.gas, P.surface === 'grass' && Math.abs(P.v) > 1, live);
     // wheels touch the ground: height is read under each wheel, the body follows on a spring
@@ -123,25 +129,28 @@ async function main() {
     W.patch.position.set(Math.round(cam.position.x / 1.51) * 1.51, 0, Math.round(cam.position.z / 1.51) * 1.51);
     W.forest.update(cam.position); if (live || free) W.life.update(dt, P); fx.update(dt, P, sy);
     if ((lodT -= dt) <= 0) { lodT = 0.25; for (const c of W.near) c.m.visible = Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < detailR * c.r + 92; }
-    if ((lampT -= dt) <= 0) { lampT = 0.3; const on = uni.night.value > 0.9; const L3 = on ? W.lamps.map(l => [Math.hypot(l.x - P.x - sx * 6, l.z - P.z - sz * 6), l]).filter(q => q[0] < 45).sort((p, q) => p[0] - q[0]).slice(0, 3) : []; spots.forEach((s, i) => { const l = L3[i]; s.intensity = l ? 42 : 0; if (l) s.position.set(l[1].x + Math.sin(l[1].a) * 1.75, 6.4, l[1].z + Math.cos(l[1].a) * 1.75); }); }
+    if ((lampT -= dt) <= 0) { lampT = 0.3; const on = uni.night.value > 0.6; const L3 = on ? W.lamps.map(l => [Math.hypot(l.x - P.x - sx * 6, l.z - P.z - sz * 6), l]).filter(q => q[0] < 45).sort((p, q) => p[0] - q[0]).slice(0, 4) : []; pipe.lamps(L3.map(q => q[1]), n1(uni.night.value, 0.5, 0.95)); spots.forEach((s, i) => { const l = L3[i]; s.intensity = l ? 42 * n1(uni.night.value, 0.6, 0.95) : 0; if (l) s.position.set(l[1].x + Math.sin(l[1].a) * 1.75, 6.4, l[1].z + Math.cos(l[1].a) * 1.75); }); }
     if (playing) {
-      if (target) { const d = Math.hypot(target.x - P.x, target.z - P.z); beam.children[0].material.opacity = 0.13 + Math.sin(t * 3) * 0.03; if (d < 6) { done.add(target.n); snd.win(); const n = target; if (done.size === stops.length) toast('Tour complete', `You found all ${stops.length} landmarks.`); else toast(n.n, n.t); pick(); save(); } }
+      if (target) { const d = Math.hypot(target.x - P.x, target.z - P.z); beam.children[0].material.opacity = 0.13 + Math.sin(t * 3) * 0.03; if (d < 6 && !game.testing) { done.add(target.n); snd.win(); const n = target; if (done.size === stops.length) toast('Tour complete', `You found all ${stops.length} landmarks.`); else toast(n.n, n.t); pick(); save(); } }
       hudT -= dt; if (hudT <= 0) { hudT = 0.1; $('speed').textContent = Math.round(v * 3.6); if (target) { const d = Math.hypot(target.x - P.x, target.z - P.z); $('ninfo').textContent = `${d < 1000 ? Math.round(d / 5) * 5 + ' m' : (d / 1000).toFixed(1) + ' km'}, ${done.size} of ${stops.length} found`; $('arrow').style.transform = `rotate(${camH - Math.atan2(target.x - P.x, target.z - P.z)}rad)`; } else $('ninfo').textContent = 'All landmarks found. Ride anywhere.'; let n = '', bd = 1e9; W.roads.near(P.x, P.z, 9, s => { if (s.r.n) { const d = closest(P.x, P.z, s).d; if (d < s.r.w / 2 + 1 && d < bd) { bd = d; n = s.r.n; } } }); $('road').hidden = !n; if (n) $('road').textContent = n; drawMini(); }
       drawTags(); if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
     }
     pipe.render();
-    if (!$('perf').hidden && (perfT -= dt) <= 0) { perfT = 0.4; const m = renderer.info.memory, f = gov.fps, s = renderer.getDrawingBufferSize(new THREE.Vector2()); $('perf').textContent = `${f.toFixed(0)} FPS   ${(1000 / (f || 1)).toFixed(1)} ms\n${level}   ${s.x} x ${s.y} px\nDraw calls ${pipe.calls}   triangles ${(pipe.tris / 1000).toFixed(0)}k\nDetail blocks ${W.near.filter(c => c.m.visible).length}/${W.near.length}\nTrees near ${W.forest.shown[0]}   middle ${W.forest.shown[1]}   grass ${W.grass.mesh.geometry.instanceCount}\nTextures ${m.textures}   geometries ${m.geometries}\nSaving step ${gov.step}   scale ${gov.scale.toFixed(2)}`; }
+    if (!$('perf').hidden && (perfT -= dt) <= 0) { perfT = 0.4; const m = renderer.info.memory, f = gov.fps, s = renderer.getDrawingBufferSize(new THREE.Vector2()); $('perf').textContent = `${f.toFixed(0)} FPS   ${(1000 / (f || 1)).toFixed(1)} ms\n${level}   ${s.x} x ${s.y} px\nDraw calls ${pipe.calls}   triangles ${(pipe.tris / 1000).toFixed(0)}k\nDetail blocks ${W.near.filter(c => c.m.visible).length}/${W.near.length}\nTrees near ${W.forest.shown[0]}   middle ${W.forest.shown[1]}   grass ${W.grass.mesh.geometry.instanceCount}\nTextures ${m.textures}   geometries ${m.geometries}\nSaving step ${gov.step}   scale ${gov.scale.toFixed(2)}\nB: run the speed test`; }
   }
   let last = 0;
   const loop = now => { const raw = (now - last) / 1000; last = now; if (game.auto) { frame(clamp(raw, 0.001, 0.1)); if (playing && !mapOpen) gov.tick(raw); } requestAnimationFrame(loop); };
 
   // Compile all shaders side by side before the first picture. One after the other, they would freeze the page.
-  const warm = async () => { renderer.setRenderTarget(pipe.main || null); const done = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); await done; };
+  const warm = async () => { renderer.setRenderTarget(pipe.main || null); const done = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); await done;
+    // draw one hidden frame with night, rain and reflections on, so they do not freeze the ride when they first appear
+    const all = [...W.night, fx.rain, fx.splash, fx.dust], was = all.map(o => o.visible), w = uni.wet.value; all.forEach(o => { o.visible = true; }); uni.wet.value = 0.5; shade.dirty = true; pipe.render(); uni.wet.value = w; all.forEach((o, i) => { o.visible = was[i]; }); };
 
   // ---- start ------------------------------------------------------------------------------------------------------------
   const s0 = D.start; if (s0) { const q = W.nearestRoad(s0[2], s0[3], { inside: false, r: 60 }); P.x = q ? q.x : s0[2]; P.z = q ? q.z : s0[3]; P.h = Math.atan2(s0[0] - P.x, s0[1] - P.z); if (q) P.h = face(q.s, s0[0], s0[1]); } else travel(0, 0); const home = [P.x, P.z, P.h];
   const begin = () => { playing = true; $('menu').hidden = true; $('hud').hidden = false; $('bcam').textContent = MODES[mode]; snd.start(); snd.mute(muted); if (saved.at && done.size) P.place(...saved.at); else P.place(...home); camH = P.h; first = true; pick(); cv.focus?.(); };
-  const game = window.game = { P, W, D, down, stops, done, setTime, setLevel, travel, jump, frame, uni, fx, pipe, gov, tex: TEX, times: TIMES.length, shot(a, b, f = 60, hide = true) { free = a ? [a, b, f, hide] : null; if (a) { P.w = P.w; W.forest.last.set(1e9, 0, 0); lodT = 0; for (let i = 0; i < 2; i++) frame(0.03); } }, begin, act, cam, renderer, auto: true, get target() { return target; }, set mode(m) { mode = m; first = true; } };
-  await tick('Warming up the graphics', 0.94); setLevel(level); setTime(saved.time ?? 1); await warm(); frame(0.016); await tick('Start riding', 1); frame(0.016); $('go').disabled = false; $('go').onclick = begin; $('go').focus(); setInterval(() => playing && save(), 8000); requestAnimationFrame(loop);
+  const game = window.game = { P, W, D, down, stops, done, sky, settle, setTime(i) { setTime(i); settle(); }, setWet(k) { if (fx.wetGoal !== k) act.KeyV(); settle(); }, clock: setTime, setLevel, travel, jump, frame, uni, fx, pipe, gov, tex: TEX, times: TIMES.length, shot(a, b, f = 60, hide = true) { free = a ? [a, b, f, hide] : null; if (a) { P.w = P.w; W.forest.last.set(1e9, 0, 0); lodT = 0; for (let i = 0; i < 2; i++) frame(0.03); } }, begin, act, cam, renderer, home, get time() { return time; }, get level() { return level; }, testing: false, auto: true, get target() { return target; }, set mode(m) { mode = m; first = true; } };
+  await tick('Warming up the graphics', 0.94); setLevel(level); setTime(saved.time ?? 1); settle(); await warm(); frame(0.016); await tick('Start riding', 1); frame(0.016); $('go').disabled = false; $('go').onclick = begin; $('go').focus(); setInterval(() => playing && save(), 8000); requestAnimationFrame(loop);
+  bench = game.bench = new Benchmark(game); if (new URLSearchParams(location.search).has('bench')) { begin(); bench.show(); }
 }
 main().catch(e => { console.error(e); $('go').textContent = 'Could not load: ' + e.message; });

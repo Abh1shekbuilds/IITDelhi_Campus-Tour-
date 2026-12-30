@@ -60,6 +60,7 @@ THREE.ShaderChunk.lights_fragment_begin = loop.slice(0, from) + `
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
     if ( receiveShadow ) sunSeen = sunShadow();
   #endif
+  sunSeen *= cloudShade( ground( vViewPosition ), sunDir ); // clouds pass over the campus
   directLight.color *= sunSeen;
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 #endif

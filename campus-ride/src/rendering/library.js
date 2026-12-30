@@ -20,10 +20,19 @@ export async function loadLibrary(renderer, progress) {
   for (const [k, f] of [['blades', 'textures/blades.webp'], ['leaf', 'textures/leaf.webp'], ['cover', 'textures/cover.webp'], ['leaves', 'trees/leaves.webp'], ['far', 'trees/far.webp']]) LIB[k] = await tex(f, { srgb: true, wrap: false, fall: '#4d6b2c' });
 }
 
+// Where rain collects on roads: low spots first, then the gutters. The road, its reflections and the tyre spray all use this.
+export const POOL = `
+float pool(vec2 p, float e, float level){ float n = fbm(p * .21 + 9.) * .78 + vn(p * .85 + 31.) * .22 + smoothstep(1.2, .3, e) * .07; return smoothstep(0., .06, n - mix(.86, .535, level)) * smoothstep(-.05, .35, e) * step(.01, level); }
+vec2 drops(vec2 p, float t){ vec2 o = vec2(0.); for (int k = 0; k < 3; k++) { vec2 q = p * (3.1 + float(k) * 1.3) + float(k) * 7.7, c = floor(q); float r = h21(c + float(k) * 13.), a = t * 1.15 + r, f = fract(a); vec2 j = vec2(h21(c + floor(a) * 1.7), h21(c + 5. + floor(a) * 2.3)) * .6 + .2, d = fract(q) - j; float l = length(d); o += d / max(l, .02) * sin((l - f * .42) * 60.) * smoothstep(.07, .0, abs(l - f * .42)) * (1. - f) * step(l, .45); } return o; }
+`;
 // Shared GLSL helpers.
 export const GLSL = `
 float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+#ifndef CLOUD_T
+#define CLOUD_T
+uniform sampler2D cloudT;
+#endif
+float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return textureLod(cloudT, (i + f + .5) / 256., 0.).g; } // smooth noise in one read: green holds random dots
 float fbm(vec2 p){ return vn(p)*.5 + vn(p*2.03+7.1)*.27 + vn(p*4.1+3.7)*.15 + vn(p*8.3)*.08; }
 `;
 // Parallax occlusion mapping: walks the view line through a height map, so joints and stones have real depth.
@@ -40,14 +49,14 @@ float hollow(sampler2D hm, vec2 uv, vec2 dx, vec2 dy, vec2 toSun){
   return 1. - clamp(o * 3., 0., 1.) * .5;
 }
 `;
-export const uni = { time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, treeEdge: { value: 105 }, field: { value: null }, fbox: { value: new THREE.Vector4() } };
+export const uni = { rain: { value: 0 }, pool: { value: 0 }, over: { value: 0 }, fogS: { value: new THREE.Color() }, fogA: { value: new THREE.Color() }, cloudT: { value: null }, cloudO: { value: new THREE.Vector2(0.31, 0.12) }, cloudK: { value: new THREE.Vector4(0.6, 0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, treeEdge: { value: 105 }, field: { value: null }, fbox: { value: new THREE.Vector4() } };
 
 // Patch helper: chains onBeforeCompile and gives the material its own program key.
 let keyN = 0;
 export function patch(m, u, fn) {
-  const old = m.onBeforeCompile, has = Object.hasOwn(m, 'onBeforeCompile'); const id = 'p' + keyN++, prev = m.customProgramCacheKey ? m.userData.key || '' : '';
+  const old = m.onBeforeCompile; const id = 'p' + keyN++, prev = m.customProgramCacheKey ? m.userData.key || '' : '';
   m.userData.key = prev + id; m.customProgramCacheKey = () => m.userData.key;
-  m.onBeforeCompile = (s, r) => { if (has) old.call(m, s, r); Object.assign(s.uniforms, u); fn(s); }; return m;
+  m.onBeforeCompile = (s, r) => { old.call(m, s, r); Object.assign(s.uniforms, u); fn(s); }; return m;
 }
 const rep = (s, a, b) => { if (!s.includes(a)) throw new Error('shader part not found: ' + a); return s.replace(a, b); };
 export const V = (s, a, b) => { s.vertexShader = rep(s.vertexShader, a, b); }, F = (s, a, b) => { s.fragmentShader = rep(s.fragmentShader, a, b); };
@@ -66,7 +75,26 @@ export function grain(m, set, scale = 0.45, amount = 0.55, bump = 0.5) {
   });
 }
 
-// Fog with height and sun glow, for all lit materials. Also gives distant air a warm tint towards the sun.
+// Air between the camera and distant things, coloured like the sky behind them. Every lit material gets the shared weather values.
+export const WEATHER = `
+uniform vec3 fogS, fogA;
+#ifndef SUN_DIR
+#define SUN_DIR
+uniform vec3 sunDir;
+#endif
+#ifndef CLOUD_T
+#define CLOUD_T
+uniform sampler2D cloudT;
+#endif
+uniform vec2 cloudO; uniform vec4 cloudK;
+vec3 ground(vec3 v){ return cameraPosition + (vec4(-v, 0.) * viewMatrix).xyz; }
+float cloudShade(vec3 w, vec3 L){ vec2 p = (w.xz + L.xz / max(L.y, .12) * 1500.) / 6000. + cloudO; return 1. - cloudK.y * smoothstep(cloudK.x + .04, cloudK.x + .26, texture2D(cloudT, p).r); }
+`;
+THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (s) { for (const k of ['fogS', 'fogA', 'cloudT', 'cloudO', 'cloudK', 'sunDir']) s.uniforms[k] = uni[k]; };
+THREE.ShaderChunk.fog_pars_fragment += `
+#ifdef STANDARD
+` + WEATHER + `
+#endif`;
 THREE.ShaderChunk.fog_fragment = `
 #ifdef USE_FOG
   #ifdef FOG_EXP2
@@ -76,8 +104,8 @@ THREE.ShaderChunk.fog_fragment = `
   #endif
   vec3 fogC = fogColor;
   #if defined(STANDARD) && NUM_DIR_LIGHTS > 0
-    vec3 fV = normalize(-vViewPosition); float fY = (vec4(-vViewPosition, 0.) * viewMatrix).y; fogFactor *= mix(1., .55, smoothstep(0., 60., fY));
-    fogC += directionalLights[0].color * (pow(max(dot(fV, directionalLights[0].direction), 0.), 6.) * .055);
+    vec3 fW = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), fL = normalize((vec4(directionalLights[0].direction, 0.) * viewMatrix).xyz); fogFactor *= mix(1., .5, smoothstep(0., .5, fW.y));
+    float fk = dot(normalize(fW.xz + 1e-4), normalize(fL.xz + 1e-4)) * .5 + .5; fogC = mix(fogA, fogS, fk * fk * fk);
   #endif
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogC, fogFactor);
 #endif`;

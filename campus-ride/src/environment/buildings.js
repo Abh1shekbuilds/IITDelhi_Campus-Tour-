@@ -17,10 +17,12 @@ export const STYLES = Object.keys(STYLE);
 
 export function wallMaterial(name) {
   const S = STYLE[name], T = LIB[S.set], v3 = a => `vec3(${a.map(x => x.toFixed(3)).join(',')})`, m = new THREE.MeshStandardMaterial({ vertexColors: true });
-  return patch(m, { wc: { value: T.c }, wn: { value: T.n }, wm: { value: T.m }, night: uni.night, sunDir: uni.sunDir, wet: uni.wet, relief: uni.relief, ...(T.h && { wh: { value: T.h } }) }, s => {
+  return patch(m, { wc: { value: T.c }, wn: { value: T.n }, wm: { value: T.m }, night: uni.night, sunDir: uni.sunDir, wet: uni.wet, time: uni.time, relief: uni.relief, ...(T.h && { wh: { value: T.h } }) }, s => {
     V(s, '#include <common>', '#include <common>\nattribute vec2 wall; varying vec2 vB, vW; varying vec3 wP, wN;'); V(s, '#include <fog_vertex>', '#include <fog_vertex>\n vB = uv; vW = wall; wP = position; wN = normal;'); s.vertexShader = '#define USE_UV\n' + s.vertexShader;
     F(s, '#include <common>', `#include <common>
-      varying vec2 vB, vW; varying vec3 wP, wN; uniform sampler2D wc, wn, wm, wh; uniform float night, wet; uniform vec3 sunDir; vec3 bN; float bR, bM; vec3 bE;\n` + GLSL + RELIEF);
+      varying vec2 vB, vW; varying vec3 wP, wN; uniform sampler2D wc, wn, wm, wh; uniform float night, wet, time; 
+#define SUN_DIR
+uniform vec3 sunDir; vec3 bN; float bR, bM; vec3 bE;\n` + GLSL + RELIEF);
     F(s, '#include <color_fragment>', `
       vec3 N = normalize(wN), T = vec3(-N.z, 0., N.x); float bw = vW.x, seed = floor(vW.y * 64. + .5) / 64.; vec2 tu = vec2(vB.x * bw, wP.y); float far = length(vViewPosition);
       vec2 wu = tu * ${S.scale}, dx = dFdx(wu), dy = dFdy(wu); float cav = 1.;
@@ -51,7 +53,7 @@ export function wallMaterial(name) {
         C = mix(wall, c * shade, W);
       }
       diffuseColor.rgb = C * mix(1., .72, wet);`);
-    F(s, '#include <roughnessmap_fragment>', 'float roughnessFactor = bR;'); F(s, '#include <metalnessmap_fragment>', 'float metalnessFactor = bM;');
+    F(s, '#include <roughnessmap_fragment>', 'float roughnessFactor = mix(bR, bR * .55, wet * (.35 + .65 * smoothstep(.35, .75, vn(vec2(vB.x * vW.x * 3.1, wP.y * .3 + time * .22)))));'); F(s, '#include <metalnessmap_fragment>', 'float metalnessFactor = bM;');
     F(s, '#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(bN, 0.)).xyz);'); F(s, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;');
   });
 }

@@ -9,4 +9,5 @@
 - The sun is three lights, one for each shadow map (`src/rendering/shadows.js`). Change it through `shade`, and light surfaces only with light 0. In lit shaders, `sunSeen` is the sun shadow.
 - Normal maps are green-up. On flat ground the normal is `vec3(n.x, 1., n.y)`.
 - Change materials with `patch()` from `src/rendering/library.js`. It keeps earlier patches.
+- Time and weather change slowly. In tests use `game.setTime(i)` and `game.setWet(0 or 1)`, which jump to the end. Speed test: `await game.bench.run()`.
 - Read `PROJECT_PROGRESS.md` before graphics work.

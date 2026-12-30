@@ -44,7 +44,13 @@ The project contains no official logos, because they belong to their owners.
 | `src/main.js` | Camera, light, controls, panels |
 | `src/rendering/` | Materials, sky, sun shadows, light shafts and final picture |
 | `src/environment/` | Ground, walls, trees, grass, particles, street life |
-| `src/optimization/` | Quality levels and automatic speed control |
+| `src/optimization/` | Quality levels, automatic speed control and the speed test |
+
+## Speed test
+Add `?bench` to the address, or press P and then B while riding. It rides a fixed route for about 45 seconds and lists the results. **Save result** downloads them.
+
+| File | Job |
+|---|---|
 | `src/textures.js`, `src/geo.js` | Lettering and signs, geometry helpers |
 | `tools/prep_assets.py`, `tools/bake_trees.py` | Make the files in `assets/` from the original downloads |
 | `tools/repair_branches.py` | Rebuilds broken branches. Run it once after `bake_trees.py` |
@@ -53,6 +59,6 @@ The project contains no official logos, because they belong to their owners.
 ## Credits
 - Map data © OpenStreetMap contributors, Open Database License (https://www.openstreetmap.org/copyright). Keep this credit visible.
 - The IIT Delhi extract and the landmark photo notes came from https://github.com/omarekaansh-a11y/iitd-sim (MIT License, © 2026 Stanford Simulator contributors). The game code here is new.
-- Materials, trees and skies: Poly Haven and ambientCG, public domain (CC0), taken from the mirror at https://github.com/zuujis-cc0.
+- Materials and trees: Poly Haven and ambientCG, public domain (CC0), taken from the mirror at https://github.com/zuujis-cc0.
 - three.js (MIT License, in `vendor/`). Noto Sans Devanagari font (SIL Open Font License, in `fonts/`).
 - Fan project. Not an official IIT Delhi product.
