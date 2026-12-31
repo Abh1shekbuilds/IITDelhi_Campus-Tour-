@@ -3,6 +3,32 @@
 <meta name="claude:search" content="A 3D motorcycle riding game in the browser. You ride with the keyboard through a full-size model of the IIT Delhi campus, built from OpenStreetMap, and collect twelve landmark stamps. Green road-sign panels, minimap, day, evening and night. Similar to an open-world driving game or a virtual campus tour.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d3a'/%3E%3Cpath d='M16 5l9 16h-5v6h-8v-6H7z' fill='%23fff'/%3E%3C/svg%3E">
+<!-- Fetch these at once, so no file waits for another one. Add new files from src here. -->
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="modulepreload" href="./vendor/three.core.min.js">
+<link rel="modulepreload" href="./src/bike-model.js">
+<link rel="modulepreload" href="./src/bike.js">
+<link rel="modulepreload" href="./src/environment/buildings.js">
+<link rel="modulepreload" href="./src/environment/field.js">
+<link rel="modulepreload" href="./src/environment/life.js">
+<link rel="modulepreload" href="./src/environment/particles.js">
+<link rel="modulepreload" href="./src/environment/terrain.js">
+<link rel="modulepreload" href="./src/environment/vegetation.js">
+<link rel="modulepreload" href="./src/geo.js">
+<link rel="modulepreload" href="./src/landmarks.js">
+<link rel="modulepreload" href="./src/main.js">
+<link rel="modulepreload" href="./src/optimization/benchmark.js">
+<link rel="modulepreload" href="./src/optimization/quality.js">
+<link rel="modulepreload" href="./src/rendering/library.js">
+<link rel="modulepreload" href="./src/rendering/post.js">
+<link rel="modulepreload" href="./src/rendering/shadows.js">
+<link rel="modulepreload" href="./src/rendering/sky.js">
+<link rel="modulepreload" href="./src/signs.js">
+<link rel="modulepreload" href="./src/textures.js">
+<link rel="modulepreload" href="./src/world.js">
+<link rel="preload" as="fetch" crossorigin href="data/campus.json">
+<link rel="preload" as="fetch" crossorigin href="assets/trees/trees.json">
+<link rel="preload" as="fetch" crossorigin href="assets/trees/trees.mesh">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--sign:#0b5d3a;--deep:#083f29;--white:#fff;--sun:#ffd21f;--ink:#14231b;--paper:#f4f1e6}

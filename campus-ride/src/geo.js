@@ -52,17 +52,26 @@ export class Grid {
   }
 }
 
-const tmp = new THREE.Color();
+const tmp = new THREE.Color(), paints = new Map();
+const paint = c => { if (typeof c !== 'string') return tmp.set(c).toArray(); let k = paints.get(c); if (!k) paints.set(c, k = tmp.set(c).toArray()); return k; }; // each colour name is worked out once
+const NONE = new Float32Array(0), grow = (a, n) => { const b = new a.constructor(n); b.set(a); return b; }, UV = [0, 0, 1, 0, 1, 1, 0, 1];
 // Collects coloured quads, boxes and prisms into one mesh, so hundreds of parts cost one draw call.
 export class Geo {
-  constructor() { this.w = []; this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
-  get empty() { return !this.i.length; }
+  // w = two extra wall numbers for each point. The other lists are typed buffers that double when full: the campus has almost 5 million points.
+  constructor() { this.w = []; this.p = this.n = this.u = this.c = NONE; this.i = new Uint32Array(0); this.v = this.k = 0; } // v = points, k = index entries used
+  get empty() { return !this.k; }
+  room(v, k) {
+    if ((this.v + v) * 3 > this.p.length) { const n = Math.max(32, this.v * 2, this.v + v); this.p = grow(this.p, n * 3); this.n = grow(this.n, n * 3); this.c = grow(this.c, n * 3); this.u = grow(this.u, n * 2); }
+    if (this.k + k > this.i.length) this.i = grow(this.i, Math.max(48, this.k * 2, this.k + k));
+  }
+  put(x, y, z, nx, ny, nz, s, t, c) { const o = this.v++, q = o * 3, h = o * 2; this.p[q] = x; this.p[q + 1] = y; this.p[q + 2] = z; this.n[q] = nx; this.n[q + 1] = ny; this.n[q + 2] = nz; this.c[q] = c[0]; this.c[q + 1] = c[1]; this.c[q + 2] = c[2]; this.u[h] = s; this.u[h + 1] = t; }
+  tri(a, b, c) { this.i[this.k++] = a; this.i[this.k++] = b; this.i[this.k++] = c; }
   quad(a, b, c, d, col, uv, col2) {
-    const o = this.p.length / 3, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], e = d[0] === a[0] && d[1] === a[1] && d[2] === a[2] ? c : d, vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2]; // d = a makes a triangle
+    this.room(4, 6); const o = this.v, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], e = d[0] === a[0] && d[1] === a[1] && d[2] === a[2] ? c : d, vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2]; // d = a makes a triangle
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    const lo = tmp.set(col).toArray(), hi = col2 ? tmp.set(col2).toArray() : lo, t = uv || [0, 0, 1, 0, 1, 1, 0, 1];
-    [a, b, c, d].forEach((q, k) => { this.p.push(...q); this.n.push(nx, ny, nz); this.u.push(t[k * 2], t[k * 2 + 1]); this.c.push(...(k < 2 ? lo : hi)); });
-    this.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    const lo = paint(col), hi = col2 ? paint(col2) : lo, t = uv || UV;
+    this.put(a[0], a[1], a[2], nx, ny, nz, t[0], t[1], lo); this.put(b[0], b[1], b[2], nx, ny, nz, t[2], t[3], lo); this.put(c[0], c[1], c[2], nx, ny, nz, t[4], t[5], hi); this.put(d[0], d[1], d[2], nx, ny, nz, t[6], t[7], hi);
+    this.tri(o, o + 1, o + 2); this.tri(o, o + 2, o + 3);
   }
   // Box: centre x,z; bottom y0; sizes; (ux,uz) is the direction of its local x side.
   box(x, y0, z, sx, sy, sz, col, ux = 1, uz = 0) {
@@ -73,19 +82,19 @@ export class Geo {
   // Vertical wall around a ring (outer rings face out, holes face in).
   wall(r, y0, y1, col, col2) { r.forEach((b, i) => { const a = r[(i || r.length) - 1]; this.quad([b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], col, null, col2); }); }
   cap(rings, y, col, down) {
-    const v = rings.map(r => r.map(p => new THREE.Vector2(p[0], p[1]))), all = rings.flat(), o = this.p.length / 3, k = tmp.set(col).toArray();
-    for (const p of all) { this.p.push(p[0], y, p[1]); this.n.push(0, down ? -1 : 1, 0); this.u.push(p[0] / 6, p[1] / 6); this.c.push(...k); }
-    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(v[0], v.slice(1))) {
+    const v = rings.map(r => r.map(p => new THREE.Vector2(p[0], p[1]))), all = rings.flat(), o = this.v, k = paint(col), faces = THREE.ShapeUtils.triangulateShape(v[0], v.slice(1)); this.room(all.length, faces.length * 3);
+    for (const p of all) this.put(p[0], y, p[1], 0, down ? -1 : 1, 0, p[0] / 6, p[1] / 6, k);
+    for (const [a, b, c] of faces) {
       const s = (all[b][0] - all[a][0]) * (all[c][1] - all[a][1]) - (all[c][0] - all[a][0]) * (all[b][1] - all[a][1]);
-      (s > 0) !== !!down ? this.i.push(o + a, o + c, o + b) : this.i.push(o + a, o + b, o + c);
+      (s > 0) !== !!down ? this.tri(o + a, o + c, o + b) : this.tri(o + a, o + b, o + c);
     }
   }
   prism(rings, y0, y1, col, top) { for (const r of rings) this.wall(r, y0, y1, col); this.cap(rings, y1, top || col); }
   build() {
-    const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
+    const g = new THREE.BufferGeometry(), V = this.v, f = (a, n) => new THREE.BufferAttribute(a.slice(0, V * n), n), ix = this.i.subarray(0, this.k);
     g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('uv', f(this.u, 2)); g.setAttribute('color', f(this.c, 3));
-    if (this.w.length) g.setAttribute('wall', f(this.w, 2));
-    g.setIndex(this.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
+    if (this.w.length) g.setAttribute('wall', new THREE.Float32BufferAttribute(this.w, 2));
+    g.setIndex(new THREE.BufferAttribute(V > 65535 ? ix.slice() : new Uint16Array(ix), 1));
     return g;
   }
 }

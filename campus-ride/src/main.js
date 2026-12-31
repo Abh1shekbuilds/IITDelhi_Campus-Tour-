@@ -18,7 +18,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}
 async function main() {
   const bar = $('bar').firstElementChild, tick = (t, p) => { $('go').textContent = t; bar.style.width = p * 100 + '%'; return new Promise(r => setTimeout(r, 15)); };
   let renderer; const guessLow = store.get().level === 'Low' || matchMedia('(pointer:coarse)').matches; // direct drawing (Low) needs browser smoothing; the other levels smooth inside the pipeline
-  try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: guessLow, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: guessLow, stencil: true, powerPreference: 'high-performance' }); }
   catch { $('go').textContent = 'This browser cannot show 3D (WebGL is off)'; return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.2, 3200); scene.fog = new THREE.FogExp2('#fff', 0.001);
@@ -142,7 +142,8 @@ async function main() {
   const loop = now => { const raw = (now - last) / 1000; last = now; if (game.auto) { frame(clamp(raw, 0.001, 0.1)); if (playing && !mapOpen) gov.tick(raw); } requestAnimationFrame(loop); };
 
   // Compile all shaders side by side before the first picture. One after the other, they would freeze the page.
-  const warm = async () => { renderer.setRenderTarget(pipe.main || null); const done = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); await done;
+  // Small parts are sent to the graphics card near the title view and the start point only. The rest follow when you ride near them.
+  const warm = async () => { const from = [[stops[0]?.tx ?? 0, stops[0]?.tz ?? 0], [P.x, P.z]]; for (const c of W.near) c.m.visible = from.some(p => Math.hypot(c.x - p[0], c.z - p[1]) < detailR * c.r + 92); renderer.setRenderTarget(pipe.main || null); const done = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); await done;
     // draw one hidden frame with night, rain and reflections on, so they do not freeze the ride when they first appear
     const all = [...W.night, fx.rain, fx.splash, fx.dust], was = all.map(o => o.visible), w = uni.wet.value; all.forEach(o => { o.visible = true; }); uni.wet.value = 0.5; shade.dirty = true; pipe.render(); uni.wet.value = w; all.forEach((o, i) => { o.visible = was[i]; }); };
 

@@ -15,9 +15,11 @@ export function tex(file, { srgb = false, wrap = true, fall } = {}) {
 
 export async function loadLibrary(renderer, progress) {
   aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); const names = Object.keys(FALL); let n = 0;
-  await Promise.all(names.map(async k => { const [c, nor, m] = await Promise.all([tex(`textures/${k}_c.webp`, { srgb: true, fall: FALL[k] }), tex(`textures/${k}_n.webp`, { fall: '#8080ff' }), tex(`textures/${k}_m.webp`, { fall: '#ffdd00' })]); LIB[k] = { c, n: nor, m }; progress(++n / names.length); }));
-  await Promise.all(['brick', 'pavers', 'gravel'].map(async k => { LIB[k].h = await tex(`textures/${k}_h.webp`, { fall: '#ffffff' }); })); // height maps, made by tools/bake_maps.py
-  for (const [k, f] of [['blades', 'textures/blades.webp'], ['leaf', 'textures/leaf.webp'], ['cover', 'textures/cover.webp'], ['leaves', 'trees/leaves.webp'], ['far', 'trees/far.webp']]) LIB[k] = await tex(f, { srgb: true, wrap: false, fall: '#4d6b2c' });
+  // Everything downloads side by side. Height maps are made by tools/bake_maps.py.
+  const high = ['brick', 'pavers', 'gravel'].map(async k => [k, await tex(`textures/${k}_h.webp`, { fall: '#ffffff' })]);
+  const flatOnes = [['blades', 'textures/blades.webp'], ['leaf', 'textures/leaf.webp'], ['cover', 'textures/cover.webp'], ['leaves', 'trees/leaves.webp'], ['far', 'trees/far.webp']].map(async ([k, f]) => { LIB[k] = await tex(f, { srgb: true, wrap: false, fall: '#4d6b2c' }); });
+  await Promise.all([...flatOnes, ...names.map(async k => { const [c, nor, m] = await Promise.all([tex(`textures/${k}_c.webp`, { srgb: true, fall: FALL[k] }), tex(`textures/${k}_n.webp`, { fall: '#8080ff' }), tex(`textures/${k}_m.webp`, { fall: '#ffdd00' })]); LIB[k] = { c, n: nor, m }; progress(++n / names.length); })]);
+  for (const [k, t] of await Promise.all(high)) LIB[k].h = t;
 }
 
 // Where rain collects on roads: low spots first, then the gutters. The road, its reflections and the tyre spray all use this.

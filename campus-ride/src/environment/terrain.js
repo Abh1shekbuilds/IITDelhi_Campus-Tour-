@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { LIB, GLSL, POOL, RELIEF, uni, patch, V, F } from '../rendering/library.js';
 import { FIELD_GLSL } from './field.js';
 
-export const layer = (mesh, order) => { mesh.renderOrder = order; Object.assign(mesh.material, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth }); mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh; };
+// Ground is drawn after buildings and trees, top layer first. The stencil mark lets only the first layer colour a pixel,
+// so nothing hidden is coloured and overlapping layers never flicker. A higher order still wins.
+export const layer = (mesh, order) => { mesh.renderOrder = -order; Object.assign(mesh.material, { depthTest: true, depthWrite: true, depthFunc: THREE.LessDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }); mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh; };
 const world = s => { V(s, '#include <common>', '#include <common>\nvarying vec3 wP;'); V(s, '#include <fog_vertex>', '#include <fog_vertex>\n wP = (modelMatrix * vec4(transformed, 1.)).xyz;'); };
 
 export function groundMaterial(areaMap, raised) {

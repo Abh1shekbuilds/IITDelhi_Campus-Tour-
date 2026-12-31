@@ -24,11 +24,11 @@ export function buildField(D, W, areas) {
   const out = distance(w, h, road, 15), notRoad = road.map(v => 1 - v), inn = distance(w, h, notRoad, 15), dh = distance(w, h, hard, 12), data = new Uint8Array(w * h * 4), r = rng(5);
   const N = 256, noise = new Float32Array(N * N).map(() => r()), vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, k = y - j, u = f * f * (3 - 2 * f), v = k * k * (3 - 2 * k), q = (a, b) => noise[((b & 255) << 8) | (a & 255)]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, o = i * 4, d = dh[i], qx = x + vn(x / 40, y / 40) * 30, qy = y + vn(x / 37 + 9, y / 43) * 30; // domain warping
+    const i = y * w + x, o = i * 4, d = dh[i]; data[o + 1] = clamp(128 + (road[i] ? -inn[i] : out[i]) * 8, 0, 255); if (hard[i]) continue; // hard ground is flat and bare
+    const qx = x + vn(x / 40, y / 40) * 30, qy = y + vn(x / 37 + 9, y / 43) * 30; // domain warping
     const f = vn(qx / 26, qy / 26) * 0.55 + vn(qx / 9, qy / 9) * 0.3 + vn(x / 3.1, y / 3.1) * 0.15, rise = clamp((d - 0.4) / 3.2, 0, 1), s = rise * rise * (3 - 2 * rise);
     data[o] = clamp(s * (lawn[i] ? 0.13 + f * 0.13 : -0.0 + 0.04 + f * 0.24) / HMAX * 255, 0, 255);
-    data[o + 1] = clamp(128 + (road[i] ? -inn[i] : out[i]) * 8, 0, 255);
-    data[o + 3] = hard[i] ? 0 : clamp((lawn[i] ? 1 : camp[i] ? 0.35 + f * 0.75 : 0.05 + f * 0.6) * clamp((d - 0.3) / 1.5, 0, 1) * 255, 0, 255);
+    data[o + 3] = clamp((lawn[i] ? 1 : camp[i] ? 0.35 + f * 0.75 : 0.05 + f * 0.6) * clamp((d - 0.3) / 1.5, 0, 1) * 255, 0, 255);
   }
   const F = { w, h, x0, z0, data, at: (x, z, c) => { const i = clamp(Math.floor(x - x0), 0, w - 1), j = clamp(Math.floor(z - z0), 0, h - 1); return data[(j * w + i) * 4 + c]; } };
   F.height = (x, z) => { const u = clamp(x - x0 - 0.5, 0, w - 1.01), v = clamp(z - z0 - 0.5, 0, h - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, o = (j * w + i) * 4, q = w * 4; return ((data[o] * (1 - a) + data[o + 4] * a) * (1 - b) + (data[o + q] * (1 - a) + data[o + q + 4] * a) * b) / 255 * HMAX; };

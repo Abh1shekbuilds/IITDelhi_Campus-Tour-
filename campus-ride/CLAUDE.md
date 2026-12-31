@@ -3,7 +3,9 @@
 - `data/campus.json` is generated. Change `data/iitd_extra.json` or `tools/bake.py`, then bake again.
 - Units: metres. +x east, +z south, y up. Roads and floors are at y = 0. Lawns rise up to 0.26 m: always read `W.heightAt(x, z)`.
 - `src/world.js` must stay free of facts about one college. Put those in the extra file.
-- Ground layers use `layer()`: drawn in order, each one always wins. This prevents flicker.
+- Ground layers use `layer()`: a higher order wins. They are drawn after buildings and trees, top layer first, and a stencil mark lets each pixel be coloured once. This prevents flicker and hidden work. The sky is drawn last.
+- New files in `src/` also need a `modulepreload` line in `index.html`.
+- To compare speed, open both versions at the same time and alternate short runs. Separate runs on a laptop can differ by 30%.
 - Rebake: `python3 tools/bake.py data/iitd_osm_raw.json --title "IIT Delhi" --campus "Indian Institute of Technology Delhi" --extra data/iitd_extra.json --center 28.545,77.18975`
 - Test in the browser console: `game.jump(game.stops[0])`, `game.setTime(2)`, `game.renderer.info.render`.
 - The sun is three lights, one for each shadow map (`src/rendering/shadows.js`). Change it through `shade`, and light surfaces only with light 0. In lit shaders, `sunSeen` is the sun shadow.

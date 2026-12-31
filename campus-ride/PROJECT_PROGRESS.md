@@ -87,6 +87,27 @@ Built-in speed test, normal display timing (120 Hz):
 - Phone layout and touch buttons checked in emulation, upright and sideways.
 - Not done: a real phone, Intel Iris Xe, other browsers.
 
+## Phase 1: speed (31 Dec 2026)
+RTX 3050 Laptop, no frame limit, old and new version open side by side in alternating runs. Milliseconds for each frame, average of 4 places:
+
+| Level | Before | Now |
+|---|---|---|
+| Ultra settings, 1920 x 1080 | 12.6 | 10.7 |
+| High, 1920 x 1080 | 10.0 | 8.4 |
+| Medium, 1600 x 900 | 5.8 | 4.8 |
+| Low, 1280 x 720 | 2.7 | 2.8 (no real change: the processor is the limit) |
+
+| Other result | Before | Now |
+|---|---|---|
+| Start time, files on the same computer, 4 starts each | 6.2 s | 4.6 s |
+| Longest frame while jumping to 30 places on High | 316 ms | 51 ms |
+
+- **Hidden ground and sky:** drawn after everything else, top layer first, each pixel once (`terrain.js`, `sky.js`, `world.js`, `post.js`).
+- **Loading:** typed buffers for building parts (`geo.js`), no lawn maths on hard ground (`field.js`), all downloads side by side (`index.html`, `library.js`), only nearby small parts are sent to the graphics card at the start (`main.js`).
+- **Checked:** 16 views from identical clocks differ in at most 0.05% of pixels. All fixed 3D parts, tree places and the ground field are identical to before.
+- **Tried and removed:** skipping off-screen trees (no gain, 0.5 ms more processor work) and keeping wide shadow maps longer (1 to 3%, but moving shadows would step).
+- **Not measured:** Intel chips, phones, start time over the internet.
+
 ## Still to do in version 3
 Temporal anti-aliasing, new grass and tree detail changes, reflection probes, new building types, camera and photo modes, walkers, sound, new settings menu.
 

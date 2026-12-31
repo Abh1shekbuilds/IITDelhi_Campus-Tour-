@@ -51,7 +51,7 @@ export class Pipeline {
   }
   size(w, h) {
     for (const k of ['main', 'wetT', 'airT', 'b0', 'b1']) this[k]?.dispose(); this.main?.depthTexture?.dispose(); if (!this.on) { this.main = null; return; } const t = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(2, a | 0), Math.max(2, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
-    this.main = t(w, h, { samples: this.samples, depthBuffer: true, depthTexture: new THREE.DepthTexture(Math.max(2, w | 0), Math.max(2, h | 0), THREE.UnsignedIntType) }); this.airT = t(w / this.div, h / this.div); this.wetT = t(w / 2, h / 2); this.fin.uniforms.wp.value.set(2 / w, 2 / h); this.b0 = t(w / 8, h / 8); this.b1 = t(w / 8, h / 8);
+    this.main = t(w, h, { samples: this.samples, depthBuffer: true, stencilBuffer: true, resolveStencilBuffer: false, depthTexture: new THREE.DepthTexture(Math.max(2, w | 0), Math.max(2, h | 0), THREE.UnsignedInt248Type, undefined, undefined, undefined, undefined, undefined, undefined, THREE.DepthStencilFormat) }); this.airT = t(w / this.div, h / this.div); this.wetT = t(w / 2, h / 2); this.fin.uniforms.wp.value.set(2 / w, 2 / h); this.b0 = t(w / 8, h / 8); this.b1 = t(w / 8, h / 8);
     this.fin.uniforms.px.value.set(1 / w, 1 / h); this.fin.uniforms.ap.value.set(this.div / w, this.div / h); this.down.uniforms.px.value.set(1 / w, 1 / h);
   }
   lamps(list, k) { this.air.uniforms.lamp.value.forEach((v, i) => { const l = list[i]; if (l) v.set(l.x + Math.sin(l.a) * 1.75, 6.8, l.z + Math.cos(l.a) * 1.75, k); else v.w = 0; }); }
