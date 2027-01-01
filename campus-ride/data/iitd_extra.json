@@ -14,15 +14,20 @@
   "w351868204": {"sign": false}, "w352448510": {"sign": false},
   "w510352448": {"name": "Focus Incubation Centre"}, "w353755371": {"name": "Main Guest House (Amaltas)"}, "w649533941": {"name": "School of Information Technology"}, "w272261119": {"lv": 4, "style": "glass", "name": "Bharti School"},
   "w351840823": {"name": "Shivalik Hostel West Wing"}, "w351840825": {"name": "Shivalik Hostel East Wing"}, "w351840828": {"name": "Shivalik Hostel North Wing"}, "w351840829": {"name": "Shivalik Hostel South Wing"},
-  "w358768033": {"lv": 2}, "w1088204568": {"lv": 1}, "w351868136": {"lv": 3, "style": "hostel"}
+  "w358768033": {"lv": 2}, "w1088204568": {"lv": 1, "style": "lab"}, "w1088204567": {"style": "lab"}, "w1097550735": {"style": "canteen"}, "w351868136": {"lv": 3, "style": "hostel"}
  },
  "add": [{"id": "photo-main-front", "lv": 3, "model": "mainFront", "r": [285.7, -28.9, 309.5, 25.8, 256.3, 46.3, 258.9, 17.4, 281.1, 9.3, 269.5, -22.8]}],
  "bigTrees": [[297.5, -33.5, 1.75], [293, -39.5, 1.55]],
- "clear": [[305, -14, 17], [312, 8, 14]],
+ "clear": [[305, -14, 17], [312, 8, 14], [682, -79, 15], [666, -81, 12], [641, -94, 12], [672, -55, 12]],
  "places": {"Shiru Cafe, IIT Delhi": "Shiru Cafe", "Rajdhani Chatkare Foods, IIT Delhi": "Rajdhani Chatkare Foods"},
- "start": [622, -53, 700, -112],
+ "start": [652.55, -65.29, 680.79, -84.24],
  "gate": {"x": 649.5, "z": -69.5, "dx": -0.81, "dz": 0.586, "sign": "IIT DELHI", "number": "1", "lines": ["भारतीय प्रौद्योगिकी संस्थान दिल्ली", "INDIAN INSTITUTE OF TECHNOLOGY DELHI"]},
  "oat": {"x": -360, "z": -10, "dx": 0.813, "dz": 0.582},
+ "roads": {"skip": [511884637, 1161667494, 1161667495, 1161667496, 1161667497], "add": [
+  {"k": "road", "w": 6, "n": "IIT Delhi Main Road", "o": 1, "p": [[704.36, -86.97], [703.37, -87.12], [702.02, -87.36], [700.41, -87.62], [698.67, -87.86], [696.93, -88.03], [695.29, -88.07], [693.75, -87.99], [692.18, -87.83], [690.61, -87.6], [689.03, -87.3], [687.48, -86.93], [685.95, -86.49], [684.44, -85.98], [682.96, -85.38], [681.48, -84.72], [680.03, -84.0], [678.58, -83.25], [677.14, -82.46], [675.88, -81.76], [674.84, -81.16], [673.81, -80.51], [672.59, -79.69], [670.97, -78.57], [668.75, -77.01], [646.07, -60.6], [643.84, -59.18], [642.23, -58.26], [641.01, -57.68], [639.95, -57.27], [638.84, -56.87], [637.43, -56.33], [635.91, -55.73], [634.19, -55.09], [632.38, -54.46], [630.61, -53.86], [628.99, -53.31], [627.62, -52.86], [626.62, -52.52]]},
+  {"k": "road", "w": 6, "n": "IIT Delhi Main Road", "o": 1, "p": [[625.41, -61.7], [626.45, -62.13], [627.94, -62.74], [629.66, -63.46], [631.42, -64.23], [633.02, -64.98], [634.33, -65.64], [635.49, -66.23], [636.68, -66.9], [638.11, -67.79], [639.97, -69.02], [654.55, -79.57], [656.38, -81.03], [657.44, -81.97], [658.09, -82.74], [658.72, -83.7], [659.59, -85.36], [660.2, -87.14], [660.49, -88.93], [660.46, -90.73], [660.12, -92.53], [659.48, -94.25], [658.83, -95.45], [658.01, -96.6], [657.01, -97.69], [655.76, -98.71], [654.42, -99.51], [652.76, -100.3], [651.05, -101.04], [649.55, -101.65], [648.5, -102.09]]}
+ ]},
+ "areas": [{"k": "paving", "r": [[661.21, -59.46], [643.63, -83.76], [636.66, -78.72], [654.24, -54.42]]}],
  "stops": [
   {"n": "Main Building", "x": 317, "z": 8, "view": [322.5, -19.5], "look": [294, -9], "t": "Sandstone front wing below the tall finned block"},
   {"n": "Dogra Hall", "b": "w1097568674", "t": "The hall under one great shell roof with a sharp point"},
@@ -32,7 +37,7 @@
   {"n": "Bharti School", "b": "w272261119", "t": "Telecom technology and management"},
   {"n": "Athletics Ground", "x": 60, "z": 151, "t": "The running track beside the workshops"},
   {"n": "Research and Innovation Park", "b": "w1088202869", "t": "South of the sports grounds"},
-  {"n": "Open Air Theatre", "x": -345, "z": 5, "t": "Curved seating beside the Student Activity Centre"},
+  {"n": "Open Air Theatre", "x": -356, "z": -12, "view": [-364, -20], "look": [-345, 3], "t": "Curved seating beside the Student Activity Centre"},
   {"n": "Nilgiri Hostel", "b": "w358870963", "t": "One of three hostels in a row on the west side"},
   {"n": "Kumaon Hostel", "b": "w543282135", "t": "The north-west corner of campus"},
   {"n": "Girnar Hostel", "b": "w358870959", "t": "The hostels by the Outer Ring Road"}

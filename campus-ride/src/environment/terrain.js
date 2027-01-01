@@ -10,12 +10,13 @@ const world = s => { V(s, '#include <common>', '#include <common>\nvarying vec3 
 
 export function groundMaterial(areaMap, raised) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, color: '#fff' });
-  return patch(m, { field: uni.field, fbox: uni.fbox, area: { value: areaMap }, gc: { value: LIB.grass.c }, gn: { value: LIB.grass.n }, dc: { value: LIB.dirt.c }, dn: { value: LIB.dirt.n }, sc: { value: LIB.soil.c }, vc: { value: LIB.gravel.c }, vn_: { value: LIB.gravel.n }, vh: { value: LIB.gravel.h }, treeEdge: uni.treeEdge, relief: uni.relief, wet: uni.wet, cam: uni.cam }, s => {
+  return patch(m, { field: uni.field, roof: uni.roof, fbox: uni.fbox, area: { value: areaMap }, gc: { value: LIB.grass.c }, gn: { value: LIB.grass.n }, dc: { value: LIB.dirt.c }, dn: { value: LIB.dirt.n }, sc: { value: LIB.soil.c }, vc: { value: LIB.gravel.c }, vn_: { value: LIB.gravel.n }, vh: { value: LIB.gravel.h }, treeEdge: uni.treeEdge, relief: uni.relief, wetAll: uni.wet, cam: uni.cam }, s => {
     world(s);
     if (raised) { V(s, '#include <common>', '#include <common>\n' + FIELD_GLSL + 'uniform vec3 cam;'); V(s, '#include <begin_vertex>', '#include <begin_vertex>\n { vec2 q = (modelMatrix * vec4(position, 1.)).xz; float e = max(abs(q.x - cam.x), abs(q.y - cam.z)); transformed.y += fld(q).r * HMAX * smoothstep(78., 60., e); }'); }
-    F(s, '#include <common>', '#include <common>\nvarying vec3 wP; uniform sampler2D area, gc, gn, dc, dn, sc, vc, vn_, vh; uniform float wet, treeEdge, relief;\n' + FIELD_GLSL + GLSL);
+    F(s, '#include <common>', '#include <common>\nvarying vec3 wP; uniform sampler2D area, gc, gn, dc, dn, sc, vc, vn_, vh; uniform float wetAll, treeEdge, relief;\n' + FIELD_GLSL + GLSL);
     F(s, '#include <map_fragment>', `
 ${raised ? '' : 'if (max(abs(wP.x - cameraPosition.x), abs(wP.z - cameraPosition.z)) < 76.) discard; // the raised ground near the camera covers this'}
+      float wet = wetAll * open(wP.xz);
       vec2 p = wP.xz; vec4 f = fld(p); float far = length(vViewPosition), rd = (f.g * 255. - 128.) / 8.; if (rd < -1.3) discard; // the road covers this
       float n1 = fbm(p * .035), n2 = fbm(p * .31 + 5.), n3 = vn(p * 2.3);
       vec3 A = texture2D(area, vec2((p.x - fbox.x) / fbox.z, 1. - (p.y - fbox.y) / fbox.w)).rgb; float isG = smoothstep(.002, .02, f.a);
@@ -43,16 +44,16 @@ ${raised ? '' : 'if (max(abs(wP.x - cameraPosition.x), abs(wP.z - cameraPosition
 
 export function roadMaterial(kind) { // 'road' | 'foot' | 'kerb' | 'paint'
   const L = kind === 'foot' ? LIB.pavers : kind === 'kerb' ? LIB.concrete : LIB.asphalt, m = new THREE.MeshStandardMaterial({ color: '#fff', vertexColors: kind === 'paint' });
-  return patch(m, { field: uni.field, fbox: uni.fbox, rc: { value: L.c }, rn: { value: L.n }, rm: { value: L.m }, dc: { value: LIB.dirt.c }, wet: uni.wet, treeEdge: uni.treeEdge, relief: uni.relief, sunDir: uni.sunDir, level: uni.pool, rain: uni.rain, time: uni.time, ...(L.h && { rh: { value: L.h } }) }, s => {
-    world(s); F(s, '#include <common>', '#include <common>\nvarying vec3 wP; uniform sampler2D rc, rn, rm, dc, rh; \n#define SUN_DIR\nuniform vec3 sunDir; uniform float wet, treeEdge; float pud; uniform float level, rain, time;\n' + FIELD_GLSL + GLSL + POOL + RELIEF);
-    F(s, '#include <map_fragment>', {
+  return patch(m, { field: uni.field, roof: uni.roof, fbox: uni.fbox, rc: { value: L.c }, rn: { value: L.n }, rm: { value: L.m }, dc: { value: LIB.dirt.c }, wetAll: uni.wet, treeEdge: uni.treeEdge, relief: uni.relief, sunDir: uni.sunDir, level: uni.pool, rain: uni.rain, time: uni.time, ...(L.h && { rh: { value: L.h } }) }, s => {
+    world(s); F(s, '#include <common>', '#include <common>\nvarying vec3 wP; uniform sampler2D rc, rn, rm, dc, rh; \n#define SUN_DIR\nuniform vec3 sunDir; uniform float wetAll, treeEdge; float pud; uniform float level, rain, time;\n' + FIELD_GLSL + GLSL + POOL + RELIEF);
+    F(s, '#include <map_fragment>', 'float wet = wetAll * open(wP.xz);\n' + {
       road: `vec2 p = wP.xz; vec4 f = fld(p); float e = -(f.g * 255. - 128.) / 8.; float far = length(vViewPosition), n = fbm(p * .5), big = fbm(p * .045 + 3.), fine = vn(p * 9.);
         vec3 C = mix(texture2D(rc, p * .28).rgb, texture2D(rc, p.yx * .113).rgb, .4) * mix(.62, 1.06, big);
         vec2 q = floor(p / vec2(5.3, 3.1) + n * .12); float pt = step(.93, h21(q)); vec2 pf = abs(fract(p / vec2(5.3, 3.1) + n * .12) - .5); C *= 1. - pt * .38 * smoothstep(.5, .47, max(pf.x, pf.y)); // repair patches
         float cr = abs(vn(p * .55) - vn(p * .55 + 11.)) ; float ck = smoothstep(.012, .0, abs(cr - .05 - (fine - .5) * .05)) * smoothstep(.5, .72, vn(p * .31 + 40.)) * smoothstep(.35, .6, vn(p * 1.7 + 9.)) * smoothstep(30., 8., far); C *= 1. - ck * .5; // cracks
         float wear = smoothstep(.9, 1.6, e) * smoothstep(2.9, 2.0, e); C *= 1. + wear * .10; C *= 1. - smoothstep(.62, .8, fbm(p * .9 + 20.)) * .16; // tyre polish, oil
         float dst = smoothstep(1.15, .0, e + (n - .5) * 1.5); C = mix(C, texture2D(dc, p * .33).rgb * vec3(1.05, .95, .8), dst * .85); C = mix(C, C * vec3(1.12, 1.02, .88), .35); C *= 1. - .3 * f.b * smoothstep(treeEdge * .85, treeEdge * 1.2, far);
-        pud = pool(p, e, level); float damp = clamp(wet * (.65 + .7 * vn(p * .6 + 3.)), 0., 1.); diffuseColor.rgb = C * mix(1., .46, damp) * (1. - pud * .45);`,
+        pud = pool(p, e, level) * step(.6, open(p)); float damp = clamp(wet * (.65 + .7 * vn(p * .6 + 3.)), 0., 1.); diffuseColor.rgb = C * mix(1., .46, damp) * (1. - pud * .45);`,
       foot: `vec2 p = wP.xz; float far = length(vViewPosition), n = fbm(p * .4), dst = smoothstep(.5, .85, n), cav = 1.;
         vec2 u = p * .42, dx = dFdx(u), dy = dFdy(u); vec3 E = normalize(cameraPosition - wP); float deep = .03 * .42 * smoothstep(17., 9., far); // 3 cm deep joints and holes near the camera
         if (relief > 0. && deep > 0.) { u = sink(rh, u, dx, dy, -E.xz / max(E.y, .25) * deep); cav = hollow(rh, u, dx, dy, sunDir.xz / max(sunDir.y, .2) * deep); }

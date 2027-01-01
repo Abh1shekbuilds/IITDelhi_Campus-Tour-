@@ -55,8 +55,15 @@ export class Sound {
   }
   tone(fs, len, type = 'triangle', vol = 0.25, gap = 0) { if (!this.c) return; fs.forEach((f, i) => { const t = this.c.currentTime + i * gap, o = this.c.createOscillator(), g = this.c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(this.out); o.start(t); o.stop(t + len + 0.05); }); }
   rainLevel(k) { if (!this.c) return; if (!this.rg) { const n = this.c.createBuffer(1, this.c.sampleRate * 2, this.c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = this.c.createBufferSource(), f = this.c.createBiquadFilter(); s.buffer = n; s.loop = true; f.type = 'highpass'; f.frequency.value = 1800; this.rg = this.c.createGain(); this.rg.gain.value = 0; s.connect(f).connect(this.rg).connect(this.out); s.start(); } this.rg.gain.setTargetAtTime(k * 0.09, this.c.currentTime, 0.4); }
+  chirp(f, to, len, vol, at = 0, pan = 0) { const c = this.c, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner?.(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.25); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g); if (p) { p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out); o.start(t); o.stop(t + len + 0.02); }
+  nature(dt, night, rain) { // birds by day, crickets at night, both quiet in rain. All sounds are made here, there are no recordings
+    const c = this.c; if (!c) return; if (!this.cg) { const o = c.createOscillator(), am = c.createGain(), l = c.createOscillator(), d = c.createGain(); this.cg = c.createGain(); this.cg.gain.value = 0; o.frequency.value = 4300; am.gain.value = 0.5; l.type = 'square'; l.frequency.value = 17; d.gain.value = 0.5; l.connect(d).connect(am.gain); o.connect(am).connect(this.cg).connect(this.out); o.start(); l.start(); this.birdT = 2; }
+    this.cg.gain.setTargetAtTime(night * (1 - rain) * 0.014 * (Math.sin(c.currentTime * 1.9) > -0.3 ? 1 : 0), c.currentTime, 0.08); if ((this.birdT -= dt) > 0) return; this.birdT = 1.2 + Math.random() * 5; if (night > 0.4 || rain > 0.3) return;
+    const pan = Math.random() * 1.6 - 0.8, near = 0.02 + Math.random() * 0.05; if (Math.random() < 0.25) for (let i = 0; i < 4; i++) { this.chirp(820 + i * 45, 1250 + i * 60, 0.32, near, i * 0.62, pan); } else for (let i = 0, n = 2 + Math.random() * 5 | 0, f = 2600 + Math.random() * 1900; i < n; i++) this.chirp(f, f * (0.75 + Math.random() * 0.6), 0.06 + Math.random() * 0.07, near, i * (0.11 + Math.random() * 0.05), pan); // a rising call like a koel, or a quick row of chirps
+  }
   horn() { this.tone([410, 515], 0.45, 'square', 0.12); }
   win() { this.tone([523, 659, 784, 1047], 0.5, 'triangle', 0.25, 0.1); }
   bump(f) { this.tone([62, 47], 0.22, 'sawtooth', Math.min(0.5, f * 0.04)); }
-  mute(m) { if (this.out) this.out.gain.setTargetAtTime(m ? 0 : 0.5, this.c.currentTime, 0.05); }
+  volume(v) { if (this.out) this.out.gain.setTargetAtTime(v * 0.7, this.c.currentTime, 0.05); }
+  pause(p) { if (this.c) p ? this.c.suspend() : this.c.resume(); }
 }

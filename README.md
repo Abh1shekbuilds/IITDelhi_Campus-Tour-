@@ -14,6 +14,7 @@ No install needed. It works best on a laptop with a graphics card.
 | Shift | Go faster |
 | M | Map and quick travel |
 | C / T / V | Camera / time of day / rain |
+| F / O | Photo mode / settings |
 | G | Graphics level |
 | P | Show FPS |
 | R | Back to the road |

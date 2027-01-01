@@ -37,4 +37,11 @@ export function buildField(D, W, areas) {
   F.finish = () => { const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; uni.field.value = t; uni.fbox.value.set(x0, z0, w, h); F.tex = t; };
   return F;
 }
-export const FIELD_GLSL = `uniform sampler2D field; uniform vec4 fbox; vec4 fld(vec2 p){ return texture2D(field, (p - fbox.xy) / fbox.zw); }\n#define HMAX ${HMAX.toFixed(3)}\n`;
+export const FIELD_GLSL = `uniform sampler2D field, roof; uniform vec4 fbox; vec4 fld(vec2 p){ return texture2D(field, (p - fbox.xy) / fbox.zw); }\nfloat roofAt(vec2 p){ return texture2D(roof, (p - fbox.xy) / fbox.zw).r * 50.; } float open(vec2 p){ return 1. - .9 * smoothstep(1., 3.2, roofAt(p)); }\n#define HMAX ${HMAX.toFixed(3)}\n`;
+
+// Height of the roof over each square metre, drawn once from above. Rain stops there and the ground below stays dry. Parts of buildings are on layer 3.
+export function roofMap(renderer, scene) {
+  const b = uni.fbox.value, T = new THREE.WebGLRenderTarget(b.z, b.w, { format: THREE.RedFormat, type: THREE.UnsignedByteType }), cam = new THREE.OrthographicCamera(-4e3, 4e3, 4e3, -4e3, 1, 999); cam.position.y = 500; cam.rotation.x = -Math.PI / 2; cam.layers.set(3);
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { fbox: uni.fbox }, vertexShader: 'uniform vec4 fbox; varying float y; void main(){ vec3 p = (modelMatrix * vec4(position, 1.)).xyz; y = p.y / 50.; gl_Position = vec4((p.xz - fbox.xy) / fbox.zw * 2. - 1., -y, 1.); }', fragmentShader: 'varying float y; void main(){ gl_FragColor = vec4(y); }' });
+  const keep = [scene.overrideMaterial, scene.background, renderer.shadowMap.autoUpdate], c = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(); scene.overrideMaterial = m; scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(T); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); [scene.overrideMaterial, scene.background, renderer.shadowMap.autoUpdate] = keep; renderer.setClearColor(c, a); m.dispose(); uni.roof.value = T.texture; return T;
+}

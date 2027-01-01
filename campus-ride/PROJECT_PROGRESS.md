@@ -108,13 +108,76 @@ RTX 3050 Laptop, no frame limit, old and new version open side by side in altern
 - **Tried and removed:** skipping off-screen trees (no gain, 0.5 ms more processor work) and keeping wide shadow maps longer (1 to 3%, but moving shadows would step).
 - **Not measured:** Intel chips, phones, start time over the internet.
 
-## Still to do in version 3
-Temporal anti-aliasing, new grass and tree detail changes, reflection probes, new building types, camera and photo modes, walkers, sound, new settings menu.
+## Phase 2: building styles (1 Jan 2027)
+| Style | Look | Used for |
+|---|---|---|
+| Hostel (not changed) | Brick, balconies | Hostels. New: Nalanda and one unnamed building that the map marks as a hostel |
+| Lab | Pale green plaster, high window bands, air ducts above the roof | Central Workshop, Textile Technology, Material Science, Pavement Laboratory |
+| Office | Tall glass, upright sun fins, dark roof edge | Vishwakarma Bhawan, ISTE, State Bank of India, post office |
+| Canteen or shop | Yellow walls, striped awning, counter, bright windows at night | 21 cafes and shops |
 
----
+- **How a style is chosen:** `tools/bake.py` reads the map tags (cafe, shop, office, bank, post office) and words such as "workshop". Textile Technology, Material Science and one photocopy shop are set by hand in `iitd_extra.json`.
+- **Not facts:** the colours, fins, ducts and awnings are our design. They are not copied from photos of these buildings.
+- **Checked:** every tree, wall and name board is in the same place as before. New styles must not change the number of `rand()` calls in `world.js` and `wallDetails`, or all trees move.
+- **Files:** `buildings.js`, `world.js`, `bake.py`, `iitd_extra.json`.
 
-# Version 2: graphics overhaul (29 Dec 2026)
-Backup of the version before this work: git commit "Checkpoint before graphics overhaul".
+## Phase 3: smooth picture (1 Jan 2027)
+Temporal anti-aliasing with built-in upscaling replaces multisampling on Medium, High and Ultra (`post.js`). Each frame is shifted by part of a pixel and joined with the frames before it. The bike is tracked separately, so it stays sharp. Rain, splashes, dust and falling leaves are marked in the alpha channel and are not averaged.
+
+Flicker while the camera moves slowly (average change of a pixel, lower is better), 1920 x 1080 window:
+
+| Place | High before | High now | Medium before | Medium now |
+|---|---|---|---|---|
+| Main Building | 2.72 | 1.20 | 2.61 | 1.10 |
+| Under trees at Nilgiri Hostel | 12.23 | 7.76 | 11.67 | 6.93 |
+| Vishwakarma Bhawan | 7.81 | 2.20 | 6.90 | 1.81 |
+| Workshop road | 6.04 | 2.23 | 5.53 | 1.81 |
+
+Milliseconds for each frame, phases 2 and 3 together, old and new in turns. Another program used about half of the RTX 3050, so these are higher than in phase 1. Compare only old with new:
+
+| Chip and level | Before | Now |
+|---|---|---|
+| RTX 3050, Ultra, 1920 x 1080 | 19.9 | 18.7 |
+| RTX 3050, High, 1920 x 1080 | 16.7 | 15.3 |
+| RTX 3050, Medium | 10.0 (1600 x 900) | 8.3 (drawn at 1440 x 810, shown at 1920 x 1080) |
+| RTX 3050, Low, 1280 x 720 | 4.1 | 4.2 (no real change) |
+| Intel UHD, Medium | 73 (1600 x 900) | 73 (shown at 1920 x 1080) |
+| Intel UHD, Medium, lowest automatic resolution | 45 | 43 |
+
+The Vishwakarma Bhawan row also includes its new office style, so only part of that gain is from smoothing.
+
+- **Start time:** no clear change. Middle of 3 starts: 9.0 s before, 9.2 s now, with the other program running.
+- **Tried and removed:** upscaling on Low. On the Intel chip it gave no speed (38.6 against 39.7 FPS) and a worse picture: the smoothing pass costs several ms, simple stretching costs nothing. Low is the same as before. A smaller colour format (11-11-10 bits) gave no gain. Automatic resolution shrinks the whole picture, because smoothing at full size was too slow on weak chips.
+- **Limits:** the picture is slightly softer than before, most of all leaves, and Medium more than High. Fine tyre tread blurs while the wheels turn. People and other moving things can leave a faint trail.
+- **Regression test:** 12 landmarks found and saved, 60 rides crossed no wall and end in exactly the same places as before, 4 levels with day, evening, night and rain in all cameras, map, phone layout in emulation. The console is empty.
+- **Not tested:** a real phone, Intel Iris Xe, other browsers.
+- **Test on the Intel chip:** start Chrome with `--use-adapter-luid=high,low`. The number is `AdapterLuid` in the registry under `HKLM\SOFTWARE\Microsoft\DirectX`.
+
+## Main gate, and phases 4 to 7 (1 Jan 2027)
+**Main gate.** The map has one 5 m road that ran straight into the centre pillar. `iitd_extra.json` now replaces it (`roads`: `skip` and `add`) with an entry lane and an exit lane, 6 m wide, and the pillar stands on an island between them. The gate model was rebuilt. Lane shapes and all gate sizes are estimates. Kerbs now meet at every bend on the campus.
+
+**Trees moved once.** Each road, block and patch of trees now has its own random numbers (`local()` in `world.js`). A later road change moves only the trees next to it.
+
+**Phase 4, guided tour.** `src/guide.js` finds the shortest way along 3,640 road pieces (about 20 ms to build, 3 ms for a new goal). 40 mapped road pieces that pass through a wall in the game are left out. Arrows on the road, route on both maps, search over 76 places, a card at each landmark. The Open Air Theatre stamp was behind its seats, where nobody could ride. It now lies in front of the stage.
+
+**Phase 5, campus life.** Every person has their own skin, hair, clothes and bag colour (before, the shirt colour also darkened skin and trousers). Pairs, groups that talk, students on benches, flocks of birds, kites. Bird, cricket and engine sounds are made in code. Grass has softer edges and is lighter.
+
+**Phase 6, accuracy.** `roofMap()` in `field.js` draws roof heights once from above (1 m per pixel). Rain stops at roofs, and roads and lawns below stay almost dry. Small parts such as canopies over doors are not in it. Matching the 12 landmarks to photos was not done: no photos were given.
+
+**Phase 7, finish.** Settings (O), photo mode (F), two-finger zoom, scrolling on phones, space for the notch. Sound now stops when the tab is hidden.
+
+Speed, ms per frame, before and after this work, alternating runs. The theatre is left out because its view changed:
+
+| Level | Before | After |
+|---|---|---|
+| High, RTX 3050, 1080p | 8.3 | 8.7 |
+| Medium, Intel UHD, 1080p | 66.0 | 68.2 |
+| Low, Intel UHD, 720p | 31.0 | 33.2 |
+
+Checked: an automatic rider followed the arrows from the gate to all 12 landmarks; 12 of 12 saved; 60 rides entered no building; all levels by morning, evening and night, dry and rain, with an empty console; phone layout in emulation, tall and wide. Not tested: a real phone, Safari and Firefox, and how the new sounds are heard.
+
+## Still to do
+Match landmarks to photos (needs the photos), choose a licence (the owner decides), test on a real phone.
 
 ## Done and checked in a real browser render
 | Area | What exists now |

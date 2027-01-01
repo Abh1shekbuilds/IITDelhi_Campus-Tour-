@@ -12,4 +12,8 @@
 - Normal maps are green-up. On flat ground the normal is `vec3(n.x, 1., n.y)`.
 - Change materials with `patch()` from `src/rendering/library.js`. It keeps earlier patches.
 - Time and weather change slowly. In tests use `game.setTime(i)` and `game.setWet(0 or 1)`, which jump to the end. Speed test: `await game.bench.run()`.
+- The picture joins several frames (`src/rendering/post.js`). After `game.shot()` draw about 20 more frames before a screenshot. Fast see-through particles need the `FAST` blending from `particles.js`, or they fade away.
+- A new building style must not change the number of `rand()` calls, or the look of later buildings changes. Roads and trees have their own numbers: call `local(x, z)` first.
+- Roads can be replaced in `iitd_extra.json` (`roads`: `skip` takes OpenStreetMap way numbers, `add` takes points).
+- Anything big enough to keep rain off must be on layer 3 (`roofMap` in `field.js`). Building parts already are.
 - Read `PROJECT_PROGRESS.md` before graphics work.

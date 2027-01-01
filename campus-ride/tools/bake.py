@@ -149,7 +149,11 @@ def main():
             kind = o.get('style')
             if not kind:
                 s = f"{name or ''} {t['building']}".lower()
-                kind = 'hostel' if re.search('hostel|dormitory', s) else 'academic' if b.get('in') and ar > 900 else 'house'
+                food = t.get('amenity') in ('cafe', 'restaurant', 'fast_food', 'food_court') or t.get('shop') or re.search('canteen|cafeteria', s)
+                desk = t['building'] == 'office' or t.get('office') or t.get('amenity') in ('bank', 'post_office')
+                work = re.search(r'\blab\b|laborator|workshop', s)
+                kind = 'hostel' if re.search('hostel|dormitory', s) or (b.get('in') and t.get('tourism') == 'hostel') else 'canteen' if b.get('in') and food \
+                    else 'office' if b.get('in') and desk else 'lab' if b.get('in') and work else 'academic' if b.get('in') and ar > 900 else 'house'
             b['s'] = kind
             if o.get('model'): b['m'] = o['model']
             if o.get('sign') is False: b['nosign'] = 1
@@ -161,9 +165,10 @@ def main():
             if t.get('name'): d['n'] = t['name']
             A.append(d)
 
+    fix = extra.get('roads', {})
     for w in ways.values():
         t = w.get('tags') or {}
-        if not t: continue
+        if not t or w['id'] in fix.get('skip', []): continue
         p = xz(w['nodes'])
         if len(p) < 2: continue
         closed = w['nodes'][0] == w['nodes'][-1] and len(p) > 3
@@ -187,6 +192,8 @@ def main():
         for i, o in enumerate(get(('outer', ''))): feature(f"r{r['id']}", t, [o] + (inner if i == 0 else []))
     for o in extra.get('add', []):  # outlines missing from the map, drawn from photos
         B.append({'id': o['id'], 'lv': o['lv'], 'r': [o['r']], 'in': 1, 's': o.get('style', 'stone'), 'est': 1, 'm': o['model']})
+    R += [{**r, 'p': flat(r['p'])} for r in fix.get('add', [])]  # roads redrawn by hand
+    A += [{**o, 'r': [flat(o['r'])]} for o in extra.get('areas', [])]
     places = []
     for n in nodes.values():  # cafes, shops and banks mapped as a single point inside the campus
         t = n.get('tags') or {}

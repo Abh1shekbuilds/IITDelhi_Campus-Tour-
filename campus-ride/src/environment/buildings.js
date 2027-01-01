@@ -12,7 +12,11 @@ const STYLE = {
   glass: { set: 'plaster', scale: 0.3, tint: [1.12, 1.06, 0.98], win: [0.03, 0.14, 0.97, 0.9], panes: 3, depth: 0.16, frame: [0.62, 0.64, 0.66], span: [1, 1, 1], lit: 0.5 },
   modern: { set: 'plaster', scale: 0.3, tint: [1.18, 0.98, 0.86], win: [0.24, 0.36, 0.76, 0.74], panes: 2, depth: 0.3, frame: [0.16, 0.17, 0.18], span: [1, 1, 1], lit: 0.4 },
   house: { set: 'plaster', scale: 0.34, tint: [1.2, 1.12, 1.02], win: [0.28, 0.3, 0.72, 0.77], panes: 2, depth: 0.22, frame: [0.42, 0.29, 0.2], span: [1, 1, 1], lit: 0.45 },
+  lab: { set: 'plaster', scale: 0.3, tint: [1.04, 1.1, 1.06], win: [0.04, 0.5, 0.96, 0.84], panes: 5, depth: 0.2, frame: [0.5, 0.54, 0.55], span: [0.74, 0.86, 0.88], lit: 0.6 },
+  office: { set: 'plaster', scale: 0.3, tint: [1.2, 1.16, 1.08], win: [0.03, 0.26, 0.97, 0.86], panes: 2, depth: 0.22, frame: [0.13, 0.15, 0.17], span: [0.42, 0.5, 0.58], lit: 0.35 },
+  canteen: { set: 'plaster', scale: 0.34, tint: [1.36, 1.02, 0.56], win: [0.08, 0.27, 0.92, 0.66], panes: 2, depth: 0.36, frame: [0.16, 0.3, 0.24], span: [0.62, 0.3, 0.24], lit: 0.85 },
 };
+export const TRIM = { hostel: '#a9603f', stone: '#d2b88f', lab: '#8fa3a3', office: '#4d5a66', canteen: '#8c3b2c' };
 export const STYLES = Object.keys(STYLE);
 
 export function wallMaterial(name) {
@@ -68,7 +72,10 @@ export function wallDetails(g, a, p, b, n, rand) {
     if (b.s === 'hostel' && k && i % 2 === 0) { // balcony
       const bwid = bw * 0.86; at(m, y - 0.08, 0.62, bwid, 0.14, 1.24, CON); at(m, y + 0.06, 1.17, bwid, 0.86, 0.14, '#a2583f'); at(m, y + 0.92, 1.17, bwid + 0.06, 0.08, 0.22, CON); for (const e of [-1, 1]) at(m + e * bwid / 2.07, y + 0.06, 0.6, 0.14, 0.86, 1.1, '#a2583f');
       if (q > 0.6) at(m + (q - 0.8) * 2, y + 0.45, 1.24, 0.55, 0.62, 0.03, ['#b5473f', '#3f6aa8', '#d9d4c6', '#c99a3a', '#4f7d58'][q * 50 % 5 | 0]);
-    } else if (b.s !== 'glass') at(m, top + 0.04, 0.3, w + 0.3, 0.09, 0.6, CON);
+    } else if (b.s === 'canteen' && !k) { // striped awning and a serving counter; it ends below the name board
+      const P = (s, o, y) => [a[0] + ux * s + nx * o, y, a[1] + uz * s + nz * o], e = bw / 6; for (let j = 0; j < 6; j++) { const s = i * bw + j * e, c = j % 2 ? '#f3ead8' : '#b23a2c', A = P(s, 1.15, 1.98), B = P(s + e, 1.15, 1.98), C = P(s + e, 0, 2.28), D = P(s, 0, 2.28); g.quad(A, B, C, D, c); g.quad(D, C, B, A, c); g.quad(P(s, 1.15, 1.8), P(s + e, 1.15, 1.8), B, A, c); }
+      at(m, sill - 0.02, 0.26, w, 0.06, 0.5, '#6b4a33');
+    } else if (b.s !== 'glass' && b.s !== 'office' && b.s !== 'lab') at(m, top + 0.04, 0.3, w + 0.3, 0.09, 0.6, CON);
     at(m, sill - 0.07, 0.05, w + 0.12, 0.07, 0.14, CON);
     if (q < 0.16 && b.s !== 'glass') { const s = x0 + 0.5; at(s, sill - 0.72, 0.32, 0.86, 0.58, 0.34, '#d9d8d2'); at(s - 0.1, sill - 0.66, 0.495, 0.46, 0.46, 0.012, '#54585a'); at(s, sill - 0.76, 0.2, 0.9, 0.04, 0.4, IRON); }
     if (q > 0.95) at(x1 + 0.12, top - 0.3, 0.02, 0.24, 0.24, 0.05, '#77736a');

@@ -51,7 +51,7 @@ float hollow(sampler2D hm, vec2 uv, vec2 dx, vec2 dy, vec2 toSun){
   return 1. - clamp(o * 3., 0., 1.) * .5;
 }
 `;
-export const uni = { rain: { value: 0 }, pool: { value: 0 }, over: { value: 0 }, fogS: { value: new THREE.Color() }, fogA: { value: new THREE.Color() }, cloudT: { value: null }, cloudO: { value: new THREE.Vector2(0.31, 0.12) }, cloudK: { value: new THREE.Vector4(0.6, 0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, treeEdge: { value: 105 }, field: { value: null }, fbox: { value: new THREE.Vector4() } };
+export const uni = { rain: { value: 0 }, pool: { value: 0 }, over: { value: 0 }, fogS: { value: new THREE.Color() }, fogA: { value: new THREE.Color() }, cloudT: { value: null }, cloudO: { value: new THREE.Vector2(0.31, 0.12) }, cloudK: { value: new THREE.Vector4(0.6, 0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, treeEdge: { value: 105 }, field: { value: null }, roof: { value: null }, fbox: { value: new THREE.Vector4() } };
 
 // Patch helper: chains onBeforeCompile and gives the material its own program key.
 let keyN = 0;

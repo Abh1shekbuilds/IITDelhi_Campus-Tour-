@@ -145,15 +145,33 @@ function clad(S, G, R, y0, y1, wins, seed, posts) {
     S.quad(P(l, y0, -0.45), P(0, y0, -0.45), P(0, y1, -0.45), P(l, y1, -0.45), '#8c6a50'); for (let y = 0; y < ys.length - 1; y++) if (!wins.some(q => q[0] === ys[y])) S.quad(P(l, ys[y], -0.03), P(0, ys[y], -0.03), P(0, ys[y + 1], -0.03), P(l, ys[y + 1], -0.03), '#9c7658'); const p = P(l / 2, 0, 0); S.box(p[0], y1 - 0.02, p[2], l + 0.3, 0.3, 0.5, '#dcb797', u[0], u[1]); });
 }
 
-export function gate(d, S, G) { // main gate, from photos: tall pylon, long beam over both lanes, guard cabin, stone wall with name bands. (dx,dz) points into campus.
-  const u = [-d.dz, d.dx], s = (a, y, b, sx, sy, sz, c, g = S) => g.box(d.x + u[0] * a + d.dx * b, y, d.z + u[1] * a + d.dz * b, sx, sy, sz, c, u[0], u[1]), walls = [], C = '#cfb5a2', C2 = '#d9c2b0', r = rng(3), at = (a, b) => [d.x + u[0] * a + d.dx * b, d.z + u[1] * a + d.dz * b];
-  s(0, 0, 0, 1.5, 10.6, 2, C2); s(0, 5.3, 0, 29, 1.25, 3.6, C); s(0, 5.2, 0, 28.6, 0.12, 3.2, '#b59a87'); s(-0.02, 2.2, -1.03, 1.1, 1.1, 0.06, '#1f4fa3');
-  for (const a of [-12.4, 12.4]) { const p = at(a, 0.4), c = circle(p[0], p[1], 2.1, 22); S.prism([c], 0, 1.05, C); G.wall(circle(p[0], p[1], 2, 22), 1.05, 2.5, '#2d3a40'); S.prism([circle(p[0], p[1], 2.35, 22)], 2.5, 3.1, C2); s(a, 0, 1.4, 1.6, 5.3, 0.9, C); }
-  for (const a of [-3, 3]) { s(a, 0, 2.6, 0.4, 1.1, 0.4, '#e0a526'); for (let k = 0; k < 6; k++) s(a + Math.sign(a) * k * 0.16, 1.1 + k * 0.8, 2.6, 0.12, 0.81, 0.12, k % 2 ? '#fff' : '#c8322b'); } for (const [a, b] of [[-6.4, 3.4], [6.4, 3.4], [-8, -3.2], [8, -3]]) { const p = at(a, b); for (const [q, y0, y1, c] of [[0.24, 0, 0.05, '#c2451f'], [0.15, 0.05, 0.4, '#d9531f'], [0.09, 0.4, 0.62, '#f2f0ea'], [0.05, 0.62, 0.8, '#d9531f']]) S.prism([circle(p[0], p[1], q, 10)], y0, y1, c); }
-  const tones = ['#7d7467', '#6d665c', '#8a8071', '#756a5b', '#928775', '#665f57']; for (const e of [-1, 1]) { for (let row = 0; row < 9; row++) for (let k = 0; k < 24; k++) { const w = 0.66, a = e * (15.4 + k * w + (row % 2) * 0.3); s(a, row * 0.34, 0.15 + r() * 0.05, w - 0.02, 0.325, 0.5, tones[r() * 6 | 0]); } s(e * 23.2, 3.06, 0.15, 16.4, 0.16, 0.7, '#9c927f'); }
-  for (const [y, h] of [[2.3, 0.42], [1.35, 0.78], [0.42, 0.78]]) s(-23.2, y, -0.26, 13, h, 0.34, '#e6dcc6'); const pl = at(-23.2, -0.45);
-  for (const [a, b, w, l] of [[0, 0, 1.5, 2], [-12.4, 0.6, 4.4, 4.4], [12.4, 0.6, 4.4, 4.4], [-23.2, 0.15, 16.4, 0.7], [23.2, 0.15, 16.4, 0.7]]) { const P = (i, j) => at(a + i * w / 2, b + j * l / 2), q = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)]; q.forEach((p, i) => walls.push([q[(i || 4) - 1], p])); }
-  return { walls, text: { p: pl, n: [-d.dx, -d.dz], y: 0.16, w: 11.6 }, plate: { p: at(0, -1.07), n: [-d.dx, -d.dz], y: 2.2, w: 1.1 } };
+// Main gate, from photos: tall pillar, long beam over both lanes, two round guard rooms, stone wall with name bands. Sizes are estimates.
+// (dx,dz) points into campus. a = metres to the right, b = metres into campus. The entry lane is at a = -5.2, the exit lane at a = 5.2.
+export function gate(d, S, G) {
+  const u = [-d.dz, d.dx], at = (a, b) => [d.x + u[0] * a + d.dx * b, d.z + u[1] * a + d.dz * b], s = (a, y, b, sx, sy, sz, c) => { const p = at(a, b); S.box(p[0], y, p[1], sx, sy, sz, c, u[0], u[1]); }, drum = (a, b, q, y0, y1, c) => S.prism([circle(...at(a, b), q, 32)], y0, y1, c), walls = [], plants = [], r = rng(3);
+  const C = '#cfb5a2', C2 = '#dcc7b6', DK = '#a58a78', CAP = '#e6d8ca', ST = '#8a8071', block = (a, b, w, l) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => at(a + i * w / 2, b + j * l / 2)); q.forEach((p, i) => walls.push([q[(i || 4) - 1], p])); };
+  // pillar on a planted island between the lanes
+  s(0, 0, 0, 2.5, 0.5, 9, ST); s(0, 0.5, 0, 2.7, 0.1, 9.2, CAP); s(0, 0.6, 0, 2.1, 0.04, 8.6, '#5b4a35'); s(0, 0.6, 0, 1.9, 0.35, 2.5, DK); block(0, 0, 2.7, 9.2);
+  for (const b of [-3.6, -2.7, -1.9, 1.9, 2.7, 3.6]) { const p = at((r() - 0.5) * 0.4, b); plants.push([...p, 0.85 + r() * 0.15, Math.abs(b) === 2.7 ? 'bush' : 'bloom']); }
+  s(0, 0.6, 0, 1.2, 10.6, 1.8, DK); for (const e of [-1, 1]) s(e * 0.53, 0.6, 0, 0.5, 10.8, 2.1, C2); s(0, 11.4, 0, 1.8, 0.16, 2.3, CAP); // two slabs with a dark joint between them
+  s(0, 2.15, -1.08, 1.34, 1.34, 0.1, CAP); s(0, 2.27, -1.14, 1.1, 1.1, 0.06, '#1f4fa3');
+  // beam: body, shadow line, top slab, recessed underside with lights
+  s(0, 5.45, 0, 29, 1.1, 3.4, C); s(0, 5.3, 0, 28.4, 0.15, 2.8, DK); s(0, 6.55, 0, 28.7, 0.1, 3.1, DK); s(0, 6.65, 0, 29.4, 0.18, 3.8, CAP);
+  for (const e of [-1, 1]) for (const k of [3, 5.2, 7.4]) s(e * k, 5.26, 0, 0.9, 0.05, 0.9, '#fbf6e6');
+  for (const e of [-1, 1]) {
+    // guard room: base, sill, glass with frames, roof
+    s(e * 11.7, 0, 0.7, 6.4, 0.06, 7.6, '#a79d8e'); drum(e * 12.4, 0.4, 2.15, 0, 0.95, C); drum(e * 12.4, 0.4, 2.28, 0.95, 1.05, CAP); const g = circle(...at(e * 12.4, 0.4), 1.98, 32); G.wall(g, 1.05, 2.55, '#2d3a40'); for (let k = 0; k < 32; k += 4) S.prism([circle(...g[k], 0.06, 6)], 1.05, 2.55, '#4a4f50'); drum(e * 12.4, 0.4, 2.35, 2.55, 2.68, DK); drum(e * 12.4, 0.4, 2.6, 2.68, 3.05, C2);
+    for (const k of [-0.85, 0.85]) s(e * 12.4 + k, 3.05, 0.4, 0.55, 2.3, 1.7, C); s(e * 12.4, 3.05, 0.4, 1.2, 2.3, 1.3, DK); block(e * 12.4, 0.4, 4.6, 4.6);
+    // open barrier on the outer side of each lane, and bollards
+    s(e * 9, 0, 2.9, 0.42, 1.05, 0.5, '#e0a526'); s(e * 9, 1.05, 2.9, 0.48, 0.07, 0.56, '#2b2b2d'); for (let k = 0; k < 8; k++) s(e * 9, 1.12 + k * 0.62, 2.62, 0.1, 0.62, 0.1, k % 2 ? '#f4f1ea' : '#c8322b'); block(e * 9, 2.9, 0.5, 0.6);
+    for (const b of [-2.6, -1.2, 0.2, 1.6]) { drum(e * 9, b, 0.09, 0, 0.8, '#3b4143'); drum(e * 9, b, 0.1, 0.6, 0.7, '#f4f1ea'); } block(e * 9, -0.5, 0.2, 4.4);
+    // stone wall between two piers, in rows of uneven blocks
+    const tones = ['#7d7467', '#6d665c', '#8a8071', '#756a5b', '#928775', '#665f57']; for (let row = 0; row < 9; row++) for (let m = 15.6, n = 0; m < 31; n++) { const w = Math.min(31 - m, n ? 0.55 + r() * 0.5 : 0.4 + (row % 2) * 0.35); s(e * (m + w / 2), row * 0.34, 0.15 + r() * 0.05, w - 0.02, 0.325, 0.5, tones[r() * 6 | 0]); m += w; } s(e * 23.3, 0, 0.15, 15.4, 3.05, 0.42, '#575047'); s(e * 23.3, 3.06, 0.15, 15.6, 0.16, 0.7, CAP);
+    for (const a of [15.4, 31.2]) { s(e * a, 0, 0.15, 0.9, 3.45, 0.9, C); s(e * a, 3.45, 0.15, 1.15, 0.16, 1.15, CAP); } block(e * 23.3, 0.15, 16.8, 0.9);
+  }
+  for (let m = 17; m < 30.5; m += 1.1) { const p = at(m, -1 - r() * 0.3); plants.push([...p, 0.8 + r() * 0.3, r() < 0.4 ? 'bloom' : 'bush']); }
+  for (const [y, h] of [[2.3, 0.42], [1.35, 0.78], [0.42, 0.78]]) s(-23.2, y, -0.26, 13, h, 0.34, '#e6dcc6');
+  return { walls, plants, text: { p: at(-23.2, -0.45), n: [-d.dx, -d.dz], y: 0.16, w: 11.6 }, plate: { p: at(0, -1.18), n: [-d.dx, -d.dz], y: 2.27, w: 1.1 } };
 }
 
 export function theatre(d, S) { // open air theatre: stage at (x,z), curved rows fanning along (dx,dz)
