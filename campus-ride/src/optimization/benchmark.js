@@ -7,11 +7,11 @@ export function stats(d) { const s = [...d].sort((a, b) => a - b), sum = s.reduc
 export class Benchmark {
   constructor(game) { this.g = game; this.busy = false; }
   async run({ seconds = 3, only } = {}) {
-    if (this.busy) return null; this.busy = true; const g = this.g, wait = ms => new Promise(r => setTimeout(r, ms)), keep = { at: [g.P.x, g.P.z, g.P.h], tick: g.gov.tick, wet: g.fx.wetGoal, time: g.time, done: [...g.done] }, all = [], rows = []; g.gov.tick = () => {}; g.testing = true;
+    if (this.busy) return null; this.busy = true; const g = this.g, wait = ms => new Promise(r => setTimeout(r, ms)), keep = { at: [g.P.x, g.P.z, g.P.h], tick: g.gov.tick, wet: g.weather, time: g.time, done: [...g.done] }, all = [], rows = []; g.gov.tick = () => {}; g.testing = true;
     try { for (const [name, i, time, wet, keys, extra] of only ? ROUTE.filter((_, k) => only.includes(k)) : ROUTE) {
-      g.down.clear(); g.setTime(time); g.setWet(wet); if (i < 0) g.P.place(...g.home); else g.jump(g.stops[i]); await wait(500); keys.forEach(k => g.down.add(k)); if (extra) { g.clock(time + 1); g.act.KeyV(); }
+      g.down.clear(); g.setTime(time); g.setWet(wet); if (i < 0) g.P.place(...g.home); else g.jump(g.stops[i]); await wait(500); keys.forEach(k => g.down.add(k)); if (extra) { g.clock(time + 1); g.air(3); }
       const d = []; let calls = 0, tris = 0; await new Promise(ok => { let l = performance.now(); const end = l + seconds * 1000, f = () => { const q = performance.now(); d.push(q - l); l = q; calls = Math.max(calls, g.pipe.calls); tris = Math.max(tris, g.pipe.tris); q < end ? requestAnimationFrame(f) : ok(); }; requestAnimationFrame(f); }); d.shift(); all.push(...d); rows.push({ name, ...stats(d), calls, tris });
-    } } finally { g.down.clear(); g.gov.tick = keep.tick; g.testing = false; g.done.clear(); keep.done.forEach(n => g.done.add(n)); g.setTime(keep.time); g.setWet(keep.wet); g.P.place(...keep.at); this.busy = false; }
+    } } finally { g.down.clear(); g.gov.tick = keep.tick; g.testing = false; g.done.clear(); keep.done.forEach(n => g.done.add(n)); g.setTime(keep.time); g.setWeather(keep.wet); g.P.place(...keep.at); this.busy = false; }
     const c = g.renderer.domElement, gl = g.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return { level: g.level, size: [c.width, c.height], chip: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown', total: stats(all), rows, textures: g.renderer.info.memory.textures, geometries: g.renderer.info.memory.geometries };
   }
   async show(o) { // run, then list the result on the page

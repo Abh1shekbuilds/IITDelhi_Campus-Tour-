@@ -68,13 +68,21 @@ export const MODELS = {
       box(2.9, y1, 3.3, 4.6, 1, 0.28, PINK); box(0.7, y1, 1.8, 0.28, 1, 3.2, PINK); box(3.4, y1, 0.02, 1.7, 2.3, 0.12, '#5a1f1d'); box(3.4, y1 + 2.4, 0.9, 3, 0.22, 1.9, '#e8c6a4'); }
     // round plaque: left plain. The institute's emblem is a logo slot (see README).
     { const c = at(15, 0.03), y = 5.75; for (const [R0, e, col] of [[0.8, 0.05, '#4b4038'], [0.66, 0.09, '#8b7a68']]) for (let k = 0; k < 28; k++) { const P = t => [c[0] + d[0] * Math.cos(t) * R0 + o[0] * e, y + Math.sin(t) * R0, c[1] + d[1] * Math.cos(t) * R0 + o[1] * e], z = [c[0] + o[0] * e, y, c[1] + o[1] * e], t0 = k / 14 * Math.PI, t1 = (k + 1) / 14 * Math.PI; S.quad(z, P(t1), P(t0), z, col); } }
-    // hedges, clipped shrubs and the palm
-    for (let s = 11; s < L - 1; s += 1.5) box(s, 0, 2.6, 1.55, 0.55 + r() * 0.25, 0.9, r() > 0.5 ? '#3f6a2a' : '#4d7a31'); for (let s = 9; s < L - 14; s += 1.5) box(s, 0, 10.6, 1.55, 0.5 + r() * 0.3, 1, r() > 0.5 ? '#44702c' : '#567f34');
-    for (const s of [10.4, 15.6, 22.6, 30, 38]) { const c = at(s, 4.4); S.box(c[0], 0, c[1], 0.12, 0.8, 0.12, '#6d5a46'); for (const [y, q] of [[0.6, 0.45], [0.9, 0.62], [1.25, 0.55], [1.55, 0.32]]) S.prism([circle(c[0], c[1], q, 9)], y, y + 0.36, '#4f8a34', '#6ba544'); }
+    // Instance leaves from the existing forest atlas. A low stone edge outlines each bed.
+    const plants = [];
+    for (const [start,end,t] of [[11,L-1,2.6], [9,L-14,10.6]]) {
+      if (end <= start) continue;
+      for (const side of [-0.53, 0.53]) box((start+end)/2,0,t+side,end-start,0.23,0.10,'#aa8666');
+      for (let s=start+0.35; s<end; s+=0.82) {
+        const [x,z]=at(s,t+(r()-0.5)*0.17);
+        plants.push([x,z,0.52+r()*0.15, t>5 && r()<0.09 ? 'bloom':'bush']);
+      }
+    }
+    for (const s of [10.4,15.6,22.6,30,38]) plants.push([...at(s,4.4),1.06,'bush']);
     { const c = at(10.2, 9), T = 7.6; for (let k = 0; k < 8; k++) { const q = 0.34 - k * 0.018 + (k === 0 ? 0.1 : 0); S.prism([circle(c[0], c[1], q, 10)], k * T / 8, (k + 1) * T / 8, k % 2 ? '#a39684' : '#978a78'); }
       for (let f = 0; f < 17; f++) { const an = f * 2.4, up = 0.95 - (f / 17) * 1.15, len = 4.7 + r() * 0.8, cx = Math.cos(an), cz = Math.sin(an), Q = v => { const h = len * v; return [c[0] + cx * h * (1 - 0.12 * v), T + up * h - 0.62 * h * h * (0.13 + 0.05 * (1 - up)), c[1] + cz * h * (1 - 0.12 * v)]; };
         for (let k = 1; k < 22; k++) { const p = Q(k / 22), q = Q((k + 0.62) / 22), w = 1.05 * Math.sin(Math.PI * Math.min(1, 0.16 + k / 22 * 0.84)) + 0.1; for (const e of [-1, 1]) { const tip = z => [z[0] - cz * e * w + cx * 0.4, z[1] - w * 0.38, z[2] + cx * e * w + cz * 0.4], a1 = tip(p), col = k % 3 ? '#4d7f35' : '#6a9a48'; S.quad(p, q, a1, a1, col); S.quad(q, p, a1, a1, col); } } } }
-    return { h: H, text: { p: at(15, 0.06), n: o, y: 2.75, w: 11.6, lines: ['भारतीय प्रौद्योगिकी संस्थान दिल्ली', 'INDIAN INSTITUTE OF TECHNOLOGY DELHI'] }, emblem: [...at(15, 0), o[0], o[1], 5.75, 1.6], posts: [[...at(10.2, 9), 0.4]], walls: [[at(0.6, 3.5), at(5.2, 3.5)], [at(5.2, 3.5), at(10.1, 3.5)], [at(10.1, 3.5), at(10.1, 0)], [at(0.6, 0), at(0.6, 3.5)]] };
+    return { plants, h: H, text: { p: at(15, 0.06), n: o, y: 2.75, w: 11.6, lines: ['भारतीय प्रौद्योगिकी संस्थान दिल्ली', 'INDIAN INSTITUTE OF TECHNOLOGY DELHI'] }, emblem: [...at(15, 0), o[0], o[1], 5.75, 1.6], posts: [[...at(10.2, 9), 0.4]], walls: [[at(0.6, 3.5), at(5.2, 3.5)], [at(5.2, 3.5), at(10.1, 3.5)], [at(10.1, 3.5), at(10.1, 0)], [at(0.6, 0), at(0.6, 3.5)]] };
   },
   // Dogra Hall, from photos: three-storey sandstone base with ribbon windows, brick and turquoise at the ground,
   // and one large shell roof that climbs from the low north-west corner to a sharp point in the south-west.
@@ -180,6 +188,32 @@ export function theatre(d, S) { // open air theatre: stage at (x,z), curved rows
     const r0 = 11 + k * 2, r1 = r0 + 2, y = 0.4 + k * 0.42, P = (r, i, h) => { const a = A - 1.15 + 2.3 * i / n; return [d.x + Math.cos(a) * r, h, d.z + Math.sin(a) * r]; };
     for (let i = 0; i < n; i++) { S.quad(P(r0, i + 1, y), P(r1, i + 1, y), P(r1, i, y), P(r0, i, y), k % 2 ? '#cbb893' : '#d8c8a8'); S.quad(P(r0, i, 0), P(r0, i + 1, 0), P(r0, i + 1, y), P(r0, i, y), '#a8977a'); if (k === 8) S.quad(P(r1, i + 1, 0), P(r1, i, 0), P(r1, i, y), P(r1, i + 1, y), '#a9583f'); }
   }
-  const out = []; for (let i = 0; i < n; i++) for (const r of [11, 29]) { const p = j => { const a = A - 1.15 + 2.3 * j / n; return [d.x + Math.cos(a) * r, d.z + Math.sin(a) * r]; }; out.push([p(i), p(i + 1)]); }
+  // Slatted stage backdrop, stone coping, steps and timber fascia.
+  const X = (u,v) => [d.x + d.dx*u - d.dz*v, d.z + d.dz*u + d.dx*v];
+  const beam = (u,v,y,w,h,depth,col) => {
+    const [x,z]=X(u,v);
+    S.box(x,y,z,w,h,depth,col,-d.dz,d.dx);
+  };
+  for (let i=-16;i<=16;i++) {
+    beam(-7.60,i*.59,1,.21,4.95,.22,i%3?'#853b27':'#99482d');
+    beam(-8.40,i*.59,.05,.18,5.94,.21,'#8d412d');
+  }
+  beam(-8,0,5.99,20.6,.24,1.42,'#ebd2ac');
+  beam(-8.37,0,.02,20,0.57,.4,'#aa8466');
+  for (let i=0;i<5;i++) beam(.69+.39*i,0,0,6.2,1-(i+1)/6,.4,i%2?'#bb9f80':'#cfb697');
+  for (const v of [-9.65,9.65]) beam(-7.35,v,1,.62,5,1.05,'#d8b995');
+  const out = [];
+  const stage=[X(-8.6,-10),X(-8.6,10),X(.5,10),X(.5,3.1),X(2.5,3.1),X(2.5,-3.1),X(.5,-3.1),X(.5,-10)];
+  stage.forEach((p,i)=>out.push([p,stage[(i+1)%stage.length]]));
+  for(const a of [A-1.15, A+1.15]) {
+    const P = (r,y) => [d.x+Math.cos(a)*r, y, d.z+Math.sin(a)*r];
+    out.push([11,29].map(r=>[d.x+Math.cos(a)*r,d.z+Math.sin(a)*r]));
+    for(let i=0;i<9;i++){
+      const r=11+i*2,h=.4+i*.42;
+      const face=[P(r,0),P(r,h),P(r+2,h),P(r+2,0)];
+      S.quad(...face,'#b89574'); S.quad(...face.reverse(),'#b89574');
+    }
+  }
+  for (let i = 0; i < n; i++) for (const r of [11, 29]) { const p = j => { const a = A - 1.15 + 2.3 * j / n; return [d.x + Math.cos(a) * r, d.z + Math.sin(a) * r]; }; out.push([p(i), p(i + 1)]); }
   return out;
 }

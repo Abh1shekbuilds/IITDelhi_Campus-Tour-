@@ -38,6 +38,8 @@ export class Rider {
       let [x, z] = at(); this.w.walls.near(x, z, 1, s => { const c = closest(x, z, s); if (c.d < R && c.d > 1e-5) { this.push((x - c.x) / c.d, (z - c.z) / c.d, R - c.d); [x, z] = at(); } });
       this.w.posts.near(x, z, 1.5, p => { const d = Math.hypot(x - p.x, z - p.z), m = R + p.r; if (d < m && d > 1e-5) { this.push((x - p.x) / d, (z - p.z) / d, m - d); [x, z] = at(); } });
     }
+    for (const o of this.w.movers || []) { // moving vehicles: circles along their length
+      if (Math.abs(o.x - this.x) > 7 || Math.abs(o.z - this.z) > 7) continue; const fx = Math.sin(o.h), fz = Math.cos(o.h), r = o.K.w + 0.35, n = Math.max(0, o.K.l - o.K.w); const t = clamp((this.x - o.x) * fx + (this.z - o.z) * fz, -n, n), dx = this.x - o.x - fx * t, dz = this.z - o.z - fz * t, d = Math.hypot(dx, dz); if (d < r + 0.25 && d > 1e-5) { this.push(dx / d, dz / d, r + 0.25 - d); if (o.v > 1 && o.v > this.v) o.v *= 0.5; } }
     const [x0, z0, x1, z1] = this.w.box, m = 60, x = clamp(this.x, x0 + m, x1 - m), z = clamp(this.z, z0 + m, z1 - m); if (x !== this.x || z !== this.z) { this.x = x; this.z = z; this.v *= 0.96; this.edge = true; } else this.edge = false;
   }
   feel() { let on = 'grass'; this.w.roads.near(this.x, this.z, 9, s => { if (closest(this.x, this.z, s).d < s.r.w / 2 + 0.6) { on = 'road'; return true; } }); if (on === 'grass' && this.w.cover(this.x, this.z) === 1) on = 'road'; return this.surface = on; }

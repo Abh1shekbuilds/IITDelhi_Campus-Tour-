@@ -52,7 +52,7 @@ export function bikeModel() {
   const M = (o, K = THREE.MeshStandardMaterial) => new K({ vertexColors: true, ...o });
   const cloth = M({ roughness: 0.92 }), hard = M({ roughness: 0.5, metalness: 0.05 }), rubber = M({ roughness: 0.88 }), steel = M({ roughness: 0.2, metalness: 1 }), alloy = M({ roughness: 0.46, metalness: 0.85 });
   const paint = M({ roughness: 0.36, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }, THREE.MeshPhysicalMaterial), shell = M({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }, THREE.MeshPhysicalMaterial), glass = M({ roughness: 0.06, metalness: 0.6 });
-  const amber = new THREE.MeshStandardMaterial({ color: '#d77a10', emissive: '#ff8a10', emissiveIntensity: 0.25, roughness: 0.3 }), lens = new THREE.MeshStandardMaterial({ map: beamGlass(), emissive: '#fff3d0', emissiveIntensity: 0.5, roughness: 0.08, metalness: 0.35 }), tail = new THREE.MeshStandardMaterial({ color: '#ff2a1c', emissive: '#ff1d10', emissiveIntensity: 0.6, roughness: 0.25 });
+  const signal = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: '#d77a10', emissive: '#ff8a10', emissiveIntensity: 0.25, roughness: 0.3 })), lens = new THREE.MeshStandardMaterial({ map: beamGlass(), emissive: '#fff3d0', emissiveIntensity: 0.5, roughness: 0.08, metalness: 0.35 }), tail = new THREE.MeshStandardMaterial({ color: '#ff2a1c', emissive: '#ff1d10', emissiveIntensity: 0.6, roughness: 0.25 });
   const dialM = new THREE.MeshStandardMaterial({ map: dial(), emissive: '#fff', emissiveIntensity: 0.14, roughness: 0.25 }), plateM = new THREE.MeshStandardMaterial({ map: plate(), roughness: 0.6 }); dialM.emissiveMap = dialM.map;
   const RED = '#8f1512', CREAM = '#e6d9b8', CHROME = '#d2d5d8', GREY = '#8d9194', DARK = '#1b1c1f', TYRE = '#19191a', LEATHER = '#3a2a20', JACKET = '#c9c5b8', PANEL = '#2b3038', DENIM = '#2f4164', BAG = '#1f6b57', BAG2 = '#174f41', GLOVE = '#1c1b1b', HELMET = '#f2bd18';
 
@@ -114,7 +114,7 @@ export function bikeModel() {
     const bar = [V(s * 0.03, 1.06, 0.415), V(s * 0.13, 1.075, 0.42), V(s * 0.23, 1.115, 0.37), V(s * 0.3, 1.107, 0.327), V(s * 0.41, 1.084, 0.205)]; wire(bar, 0.0115, fk, CHROME, steel); const g0 = V(s * 0.305, 1.106, 0.322), g1 = V(s * 0.412, 1.0835, 0.203); rod(g0, g1, 0.0175, rubber, DARK, fk); for (let i = 1; i < 9; i++) { const o = put(new THREE.TorusGeometry(0.0175, 0.002, 5, 14), rubber, '#262627', g0.clone().lerp(g1, i / 9), fk); o.quaternion.setFromUnitVectors(V(0, 0, 1), g1.clone().sub(g0).normalize()); } rod(g1, g1.clone().add(V(s * 0.012, -0.0025, -0.013)), 0.019, steel, CHROME, fk);
     put(block(0.05, 0.035, 0.04), hard, DARK, V(s * 0.285, 1.108, 0.338), fk, [0, s * 0.8, 0]); wire([V(s * 0.28, 1.105, 0.36), V(s * 0.33, 1.1, 0.375), V(s * 0.4, 1.088, 0.3), V(s * 0.44, 1.08, 0.245)], 0.0055, fk, CHROME, steel); wire([V(s * 0.28, 1.1, 0.365), V(s * 0.2, 1.05, 0.5), V(s * 0.08, 0.95, 0.52), V(s * 0.03, 0.82, 0.42)], 0.0045, fk);
     wire([V(s * 0.265, 1.115, 0.35), V(s * 0.3, 1.2, 0.36), V(s * 0.345, 1.29, 0.355)], 0.006, fk, CHROME, steel); put(new THREE.SphereGeometry(0.062, 24, 14), hard, DARK, V(s * 0.36, 1.31, 0.36), fk, [0, 0, 0], [1.12, 0.78, 0.36]); put(new THREE.CircleGeometry(0.056, 28), glass, '#cfd8df', V(s * 0.36, 1.31, 0.3365), fk, [0, Math.PI, 0], [1.12, 0.78, 1]);
-    rod(V(s * 0.09, 0.93, 0.53), V(s * 0.185, 0.93, 0.54), 0.008, steel, CHROME, fk); put(new THREE.SphereGeometry(0.03, 16, 12), hard, DARK, V(s * 0.205, 0.93, 0.535), fk, null, [1, 1, 0.9]); put(new THREE.SphereGeometry(0.0265, 16, 12), amber, null, V(s * 0.205, 0.93, 0.55), fk); rod(V(s * 0.05, 0.69, -0.94), V(s * 0.145, 0.69, -0.965), 0.008, steel, CHROME); put(new THREE.SphereGeometry(0.03, 16, 12), hard, DARK, V(s * 0.165, 0.69, -0.965), body, null, [1, 1, 0.9]); put(new THREE.SphereGeometry(0.0265, 16, 12), amber, null, V(s * 0.165, 0.69, -0.98));
+    rod(V(s * 0.09, 0.93, 0.53), V(s * 0.185, 0.93, 0.54), 0.008, steel, CHROME, fk); put(new THREE.SphereGeometry(0.03, 16, 12), hard, DARK, V(s * 0.205, 0.93, 0.535), fk, null, [1, 1, 0.9]); put(new THREE.SphereGeometry(0.0265, 16, 12), signal[s < 0 ? 0 : 1], null, V(s * 0.205, 0.93, 0.55), fk); rod(V(s * 0.05, 0.69, -0.94), V(s * 0.145, 0.69, -0.965), 0.008, steel, CHROME); put(new THREE.SphereGeometry(0.03, 16, 12), hard, DARK, V(s * 0.165, 0.69, -0.965), body, null, [1, 1, 0.9]); put(new THREE.SphereGeometry(0.0265, 16, 12), signal[s < 0 ? 0 : 1], null, V(s * 0.165, 0.69, -0.98));
     rod(V(s * 0.088, AXLE + 0.05, FRONT - 0.02), V(s * 0.082, AXLE + 0.17, FRONT - 0.33), 0.005, steel, CHROME, fk); rod(V(s * 0.055, 0.985, 0.47), V(s * 0.088, 0.97, 0.56), 0.012, hard, DARK, fk);
   }
   for (const [t, h] of [[0.98, 0.03], [0.8, 0.03]]) put(block(0.235, 0.07, h), alloy, '#54585b', HUB.clone().lerp(HEAD, t), fk, [Math.PI / 2 - 0.42, 0, 0]);
@@ -176,7 +176,7 @@ export function bikeModel() {
     }
   };
   pose(0);
-  return { root, body, front, fw, rear, rider, head, lamp, lens, tail, pose };
+  return { root, body, front, fw, rear, rider, head, lamp, lens, tail, signal, pose };
 }
 
 // One mesh for each material in a group. Part colours move into the vertices.

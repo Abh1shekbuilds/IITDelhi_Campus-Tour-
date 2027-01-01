@@ -176,6 +176,80 @@ Speed, ms per frame, before and after this work, alternating runs. The theatre i
 
 Checked: an automatic rider followed the arrows from the gate to all 12 landmarks; 12 of 12 saved; 60 rides entered no building; all levels by morning, evening and night, dry and rain, with an empty console; phone layout in emulation, tall and wide. Not tested: a real phone, Safari and Firefox, and how the new sounds are heard.
 
+## Roads, traffic and campus life (1 Jan 2027)
+Ten steps, all on `my-feature`.
+
+| Check | Before | Now |
+|---|---|---|
+| Campus road width (estimate) | 5 m | 7 m on 96% of the length |
+| Road running through buildings | 651 m, 35 buildings | 0 |
+| Footpaths inside buildings | 558 m | 0 |
+| Posts on roads | 22 | 0 |
+| Building pairs that overlap | 9 | 6, not examined one by one |
+| Turns hidden by a wall | 24 of 164 | 31 of 191, each with a mirror |
+
+- **Roads:** `bake.py` widens and shifts roads where walls leave room. Junctions have rounded corners and joined kerbs.
+- **Parts:** `tools/blender_parts.py` makes AC units, doors, rails, tanks, vehicles, people, stalls and flower beds (`assets/parts.mesh`, 0.9 MB).
+- **Traffic:** about 30 vehicles near the player. They keep left, queue, give way, stop for the player and honk. In a simulated minute at each landmark, about 1.3% of samples overlap another vehicle and 1.4% cut a kerb.
+- **Turns:** plants removed from corners, tree crowns trimmed to 2.7 m, leaves in front of the rider fade, the camera looks into bends.
+- **Life and ground:** tea stalls, groups, sitting students, theatre audience, dogs, worn paths, lights at doors and on vehicles.
+
+Speed, ms per frame, RTX 3050, 1080p, 8 places, old and new open together and run in turn:
+
+| Level | Before | Now |
+|---|---|---|
+| High | 8.4 | 8.1 |
+| Medium | 4.3 | 5.0 |
+| Low | 3.1 | 3.9 |
+
+Single places differ: on High the Main Building is about 2 ms slower, others are faster.
+
+Checked: empty console, all three levels, day, night, rain, one ride into a wall, map, 12 of 12 landmarks saved, phone size in emulation. Not tested: real phone, Safari, Firefox, Intel graphics, how the horn sounds, a full ride to all 12 landmarks.
+
+**Mistake to avoid:** never put a `//` comment in the middle of a long line. It switches off the rest of the line without an error. This happened three times in this project.
+
+## Graphics overhaul (1 Jan 2027)
+This file is also the PROGRESS file that the request asked for. What changed: `GRAPHICS_CHANGELOG.md`. Speed: `PERFORMANCE_REPORT.md`. Problems found first: `GRAPHICS_AUDIT.md`.
+
+| Check | Result |
+|---|---|
+| `tools/play.mjs` on Low, Medium, High, Ultra and the offline file | 18 of 18 checks each, console empty |
+| Full-speed rides into walls | 13,155 tries from both sides, none went through |
+| Routes from the start to the 12 landmarks | All reach the landmark |
+| `check.js` | 1 yellow note, the same as before (x 446, z 146) |
+| `traffic-check.js`, 20 s at each landmark | Touching 0.7% (was 0.8%), cutting a kerb 1.0% (was 1.8%) |
+| 32 fixed pictures, old and new | Console empty |
+| Speed, ms per frame | Low 3.9 to 3.8, Medium 4.9 to 5.3, High 7.8 to 8.2 |
+| Phone size in emulation | Ride view and photo mode fit, upright and sideways |
+
+Learned:
+- Gaps cut into leaves make more leaves visible behind them. That cost 1.5 ms under trees on Low, so it is off there.
+- Noise for a wall or kerb needs coordinates along the face. Noise from x and z plus height makes slanted streaks.
+- `python -m http.server` refuses files when two browsers load at once. Start test browsers 11 seconds or more apart.
+- The last 60 m of the map move the bike back. Wall tests must leave them out.
+
+Not tested: real phone, Safari, Firefox, Intel or AMD graphics, sound, a full ride by hand to all 12 landmarks.
+
+## Full check against the request (1 Jan 2027)
+282 requirements: 199 done (70.6%), 37 partly, 43 missing, 3 could not be checked. 17 bugs found and fixed.
+
+| Check (`tools/validate.mjs`) | Result |
+|---|---|
+| keys, places, ride, roads, life, tech, presets, weather, soak | 95 of 95 |
+| 24 real rides to the landmarks | All arrive, 6 light bumps with vehicles |
+| 5 minutes of stress, 517 rounds | Memory, textures and shaders flat, console empty |
+| Speed, ms per frame, old to new | Low 2.6 to 2.7, Medium 4.5 to 4.8, High 7.6 to 8.0 |
+| FPS at 1080p | Low 347, Medium 190, High 101, Ultra 76. Ultra at 1440p: 54 |
+
+Learned:
+- Never draw into a cloud picture that is still on screen: it makes seams. Three pictures take turns.
+- The old road checker looks only inside the campus. Use the `places` test and check walls against all roads after a bake.
+- A laptop on battery makes speed numbers useless. Check the charger first.
+- Stutter while time or weather changes is old (slowest 1%: 6 to 7 FPS on High). Still open.
+- The test driver must brake and keep left, or it rams slow cyclists.
+
+Not tested: real phone, Safari, Firefox, Intel or AMD graphics, sound by ear.
+
 ## Still to do
 Match landmarks to photos (needs the photos), choose a licence (the owner decides), test on a real phone.
 
@@ -203,7 +277,7 @@ Match landmarks to photos (needs the photos), choose a licence (the owner decide
 - **Windows:** the recess is traced in the shader, not modelled. It looks the same and costs far less.
 
 ## Not done
-- Potholes, tyre-mark decals, moving cloud shadows, screen-space reflections, motion blur, temporal accumulation, KTX2 texture compression, loading the map in chunks, raised flyovers, building interiors.
+- Tyre marks, motion blur, KTX2 texture compression, loading the map in chunks, raised flyovers, building interiors, people with a skeleton.
 - Real ground heights: the map source has none.
 
 ## Not measured

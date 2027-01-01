@@ -7,10 +7,10 @@ export const LIB = {}, stats = { loaded: 0, failed: [] };
 let aniso = 4;
 const flat = (r, g, b, a = 255) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 
-export function tex(file, { srgb = false, wrap = true, fall } = {}) {
+export function tex(file, { srgb = false, wrap = true, fall } = {}, again = true) {
   return new Promise(ok => new THREE.TextureLoader().load('assets/' + file, t => {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; stats.loaded++; ok(t);
-  }, undefined, () => { stats.failed.push(file); console.warn('Texture missing, using a plain colour: ' + file); const c = new THREE.Color(fall || '#888'); const t = flat(c.r * 255, c.g * 255, c.b * 255); if (srgb) t.colorSpace = THREE.SRGBColorSpace; ok(t); }));
+  }, undefined, () => { if (again) return setTimeout(() => ok(tex(file, { srgb, wrap, fall }, false)), 600); /* a short network fault: try once more */ stats.failed.push(file); console.warn('Texture missing, using a plain colour: ' + file); const c = new THREE.Color(fall || '#888'); const t = flat(c.r * 255, c.g * 255, c.b * 255); if (srgb) t.colorSpace = THREE.SRGBColorSpace; ok(t); }));
 }
 
 export async function loadLibrary(renderer, progress) {
@@ -51,7 +51,7 @@ float hollow(sampler2D hm, vec2 uv, vec2 dx, vec2 dy, vec2 toSun){
   return 1. - clamp(o * 3., 0., 1.) * .5;
 }
 `;
-export const uni = { rain: { value: 0 }, pool: { value: 0 }, over: { value: 0 }, fogS: { value: new THREE.Color() }, fogA: { value: new THREE.Color() }, cloudT: { value: null }, cloudO: { value: new THREE.Vector2(0.31, 0.12) }, cloudK: { value: new THREE.Vector4(0.6, 0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, treeEdge: { value: 105 }, field: { value: null }, roof: { value: null }, fbox: { value: new THREE.Vector4() } };
+export const uni = { rain: { value: 0 }, pool: { value: 0 }, over: { value: 0 }, fogS: { value: new THREE.Color() }, fogA: { value: new THREE.Color() }, cloudT: { value: null }, cloudO: { value: new THREE.Vector2(0.31, 0.12) }, cloudK: { value: new THREE.Vector4(0.6, 0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, rider: { value: new THREE.Vector3() }, treeEdge: { value: 105 }, field: { value: null }, roof: { value: null }, fbox: { value: new THREE.Vector4() } };
 
 // Patch helper: chains onBeforeCompile and gives the material its own program key.
 let keyN = 0;

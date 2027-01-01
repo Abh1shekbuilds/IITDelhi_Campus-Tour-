@@ -46,13 +46,23 @@ export function buildSigns(scene, D, W, solid, door) {
     W.walls.seg({ ax: x - ux * w / 2, az: z - uz * w / 2, bx: x + ux * w / 2, bz: z + uz * w / 2, h: 2 }); if (file) logo(file, x, 1.3 + h, z, nx, nz, w * 0.4);
   };
   const clear = (x, z) => !W.polys.some(p => inPoly(x, z, p)) && !W.walls.near(x, z, 2.5, s => closest(x, z, s).d < 1.6) && !W.roads.near(x, z, 12, s => closest(x, z, s).d < s.r.w / 2 + 1.2) && !W.posts.near(x, z, 2, p => Math.hypot(p.x - x, p.z - z) < p.r + 1.4);
+  // Test across the sign / portico, not just the entrance midpoint.
+  const room = (x,z,nx,nz,w,depth) => {
+    for(let t=-w/2;t<=w/2+0.001;t+=w/10) {
+      for (const h of [0,depth*.5,depth]) {
+        const a=x+t*nz+nx*h,b=z-t*nx+nz*h;
+        if(W.roads.near(a,b,13,r=>closest(a,b,r).d<r.r.w/2+.47)) return false;
+      }
+    }
+    return true;
+  };
   const placed = [], indoor = []; let n = 0;
 
   for (const b of W.named) {
     const src = D.buildings.find(q => q.id === b.id), file = src.logo; if (src.nosign) continue;
     if (W.polys.some(p => p !== b.r && inPoly(b.x, b.z, p))) { indoor.push({ n: b.n, x: b.x, z: b.z, logo: file, far: 40 }); continue; } // a cafe inside a larger building: board goes outside
     if (b.model === 'main' && file && W.emblem) { const [x, z, nx, nz, y, s] = W.emblem; logo(file, x, y - s / 2, z, nx, nz, s); }
-    if (b.boards) { for (const [x, y, z, nx, nz, w] of b.boards) { board(b.n, x, y, z, nx, nz, w); if (file && !W.emblem) logo(file, x, y + w * CH / CW + 0.4, z, nx, nz, w * 0.34); } placed.push(b); n++; continue; }
+    if (b.boards) { for (const [x, y, z, nx, nz, w] of b.boards) { board(b.n, x, y, z, nx, nz, w); if (file && !W.emblem) logo(file, x, y + w * CH / CW + 0.4, z, nx, nz, w * 0.34); } const [bx, , bz, nx, nz] = b.boards[0]; placed.push({ n: b.n, x: bx, z: bz, nx, nz }); n++; continue; }
     // best wall: long enough, close to a road, with nothing in between
     let best = null; b.r.forEach((p, i) => {
       const a = b.r[(i || b.r.length) - 1], l = Math.hypot(p[0] - a[0], p[1] - a[1]); if (l < 2.2) return; const nx = (p[1] - a[1]) / l, nz = -(p[0] - a[0]) / l, mx = (a[0] + p[0]) / 2, mz = (a[1] + p[1]) / 2, q = W.nearestRoad(mx + nx * 2, mz + nz * 2, { r: 90, inside: false }); if (!q) return;
@@ -60,13 +70,16 @@ export function buildSigns(scene, D, W, solid, door) {
     });
     if (!best) continue; const { l, nx, nz, mx, mz } = best;
     if (b.model) { // hand-made fronts are not flat: use a board on posts in front
-      if (b.model === 'library' || b.model === 'sports') { placed.push({ n: b.n, x: mx, z: mz }); n++; continue; } for (let o = 5; o < 26; o += 1.5) { const x = mx + nx * o, z = mz + nz * o; if (clear(x, z)) { stand(b.n, x, z, nx, nz, 5, file); n++; placed.push({ n: b.n, x, z }); break; } } continue;
+      if (b.model === 'library' || b.model === 'sports') { placed.push({ n: b.n, x: mx, z: mz }); n++; continue; } for (let o = 5; o < 26; o += 1.5) { const x = mx + nx * o, z = mz + nz * o; if (clear(x, z) && room(x,z,nx,nz,5,0)) { stand(b.n, x, z, nx, nz, 5, file); n++; placed.push({ n: b.n, x, z, nx, nz }); break; } } continue;
     }
-    const w = Math.min(l * 0.8, src.lv === 1 ? 5 : 7.5), y = src.lv === 1 ? 2.35 : l > 9 ? 3.25 : 2.95; if (src.lv > 1 && l > 9 && door) { door(mx, mz, nx, nz, Math.min(6, l * 0.5)); const ux = -nz, uz = nx, P = (s, o) => [mx + ux * s + nx * o, mz + uz * s + nz * o], e = Math.min(6, l * 0.5) / 2 + 0.3; for (const s of [-e, e]) { const [px, pz] = P(s, 2.45); W.posts.add({ x: px, z: pz, r: 0.24 }, px - 0.5, pz - 0.5, px + 0.5, pz + 0.5); } } board(b.n, mx + nx * (src.lv > 1 && l > 9 && door ? 2.62 : 0.86), y, mz + nz * (src.lv > 1 && l > 9 && door ? 2.62 : 0.86), nx, nz, w); if (file) logo(file, mx + nx * 0.86, y + w * CH / CW + 0.2, mz + nz * 0.86, nx, nz, w * 0.34); placed.push({ n: b.n, x: mx, z: mz, nx, nz }); n++;
+    const w = Math.min(l * 0.8, src.lv === 1 ? 5 : 7.5), y = src.lv === 1 ? 2.35 : l > 9 ? 3.25 : 2.95; const hasDoor=src.lv>1 && l>9 && door;
+    const width=Math.min(6,l*.5), deep=hasDoor && room(mx,mz,nx,nz,width+1.4,2.8);
+    if (hasDoor) door(mx,mz,nx,nz,width,!deep);
+    if (deep) { const ux = -nz, uz = nx, P = (s, o) => [mx + ux * s + nx * o, mz + uz * s + nz * o], e = Math.min(6, l * 0.5) / 2 + 0.3; for (const s of [-e, e]) { const [px, pz] = P(s, 2.45); W.posts.add({ x: px, z: pz, r: 0.24 }, px - 0.5, pz - 0.5, px + 0.5, pz + 0.5); } } const o = deep ? 2.62 : src.s === 'hostel' ? 1.34 : hasDoor ? 0.27 : 0.48; board(b.n, mx + nx * o, y, mz + nz * o, nx, nz, w); /* hostel boards hang on the balconies */ if (file) logo(file, mx + nx * 0.86, y + w * CH / CW + 0.2, mz + nz * 0.86, nx, nz, w * 0.34); placed.push({ n: b.n, x: mx, z: mz, nx, nz }); n++;
   }
   for (const p of [...indoor, ...(D.places || [])]) { // cafes and shops that the map shows as a point, with no building outline
     if (placed.some(q => q.n === p.n && Math.hypot(q.x - p.x, q.z - p.z) < 60)) continue; const q = W.nearestRoad(p.x, p.z, { r: 120, inside: false }); let done = false;
-    for (let r = 0; r < (p.far || 14) && !done; r += 1) for (let a = 0; a < 12 && !done; a++) { const x = p.x + Math.cos(a / 6 * Math.PI) * r, z = p.z + Math.sin(a / 6 * Math.PI) * r; if (!clear(x, z)) continue; const l = q ? Math.hypot(q.x - x, q.z - z) || 1 : 1; stand(p.n, x, z, q ? (q.x - x) / l : 0, q ? (q.z - z) / l : 1, 3.4, p.logo); const old = W.named.find(b => b.n === p.n && p.far); if (old) Object.assign(old, { x, z, h: 2, small: 1 }); else W.named.push({ n: p.n, x, z, h: 2, r: [], small: 1 }); placed.push({ n: p.n, x, z, nx: q ? (q.x - x) / l : 0, nz: q ? (q.z - z) / l : 1 }); n++; done = true; }
+    for (let r = 0; r < (p.far || 14) && !done; r += 1) for (let a = 0; a < 12 && !done; a++) { const x = p.x + Math.cos(a / 6 * Math.PI) * r, z = p.z + Math.sin(a / 6 * Math.PI) * r; if (!clear(x, z)) continue; const l = q ? Math.hypot(q.x - x, q.z - z) || 1 : 1; if(!room(x,z,q?(q.x-x)/l:0,q?(q.z-z)/l:1,3.4,0)) continue; stand(p.n, x, z, q ? (q.x - x) / l : 0, q ? (q.z - z) / l : 1, 3.4, p.logo); const old = W.named.find(b => b.n === p.n && p.far); if (old) Object.assign(old, { x, z, h: 2, small: 1 }); else W.named.push({ n: p.n, x, z, h: 2, r: [], small: 1 }); placed.push({ n: p.n, x, z, nx: q ? (q.x - x) / l : 0, nz: q ? (q.z - z) / l : 1 }); n++; done = true; }
   }
   const t = new THREE.CanvasTexture(sheet); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.Mesh(faces.build(), W.mats.sign = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.6, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0 })), f = new THREE.Mesh(wood.build(), solid); f.castShadow = f.receiveShadow = m.receiveShadow = true; scene.add(m, f); W.signs = placed; return n;

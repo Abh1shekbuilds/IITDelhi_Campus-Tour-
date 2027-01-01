@@ -17,3 +17,8 @@
 - Roads can be replaced in `iitd_extra.json` (`roads`: `skip` takes OpenStreetMap way numbers, `add` takes points).
 - Anything big enough to keep rain off must be on layer 3 (`roofMap` in `field.js`). Building parts already are.
 - Read `PROJECT_PROGRESS.md` before graphics work.
+- Automatic tests (Chrome and Node, start the game first): `node tools/play.mjs <address> --level High`, `node tools/shots.mjs <folder> <address>`, `node tools/speed.mjs <old> <new>`, `node tools/validate.mjs <keys|places|ride|roads|life|tech|presets|weather|soak>`, `node tools/matrix.mjs <result.json>`. Start two at once at least 11 s apart.
+- Check the map after moving roads or buildings: `(await import('/tools/check.js')).check()` in the console. Traffic: `(await import('/tools/traffic-check.js')).run()`.
+- Small objects, people and vehicles come from Blender: change `tools/blender_parts.py`, run `blender -b --factory-startup -P tools/blender_parts.py`, place them with `scatter()` from `parts.js`.
+- No `//` comment in the middle of a line: it silently switches off the code after it.
+- Never name a downloaded file `.bin`: on some computers a download manager takes it and the game gets an empty file. Use `.mesh`.

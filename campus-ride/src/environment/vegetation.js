@@ -22,7 +22,7 @@ export async function loadTrees() {
       const c = f32(m['leaf' + L]), P = [], N = [], U = [], C = [], I = [], step = S.bush ? (L ? 2 : 5) : 1;
       const src = S.bush ? f32(m.leaf1) : c;
       for (let i = 0; i < src.length; i += 4 * (S.bush && L ? 2 : 1)) {
-        const p = pos([src[i], src[i + 1], src[i + 2]]), rad = S.bush ? 0.62 : sq ? src[i + 3] * (L ? 0.72 : 0.95) : src[i + 3], half = S.bush ? 0.5 + r() * 0.25 : Math.max(rad * (L ? 1.3 : 1.55), m.tileR * (L ? 1 : 0.8)); const o = new THREE.Vector3(p[0] - mid[0], (p[1] - mid[1]) * 0.8 + (S.bush ? 0.25 : 0.6), p[2] - mid[2]), dist = o.length(); o.normalize();
+        const p = pos([src[i], src[i + 1], src[i + 2]]), rad = S.bush ? 0.62 : sq ? src[i + 3] * (L ? 0.72 : 0.95) : src[i + 3], half = S.bush ? 0.5 + r() * 0.25 : Math.max(rad * (L ? 1.3 : 1.55), m.tileR * (L ? 1 : 0.8)); if (!S.bush && p[1] - half * 0.55 < 2.7) continue; /* crowns are trimmed above head height, so riders see the road */ const o = new THREE.Vector3(p[0] - mid[0], (p[1] - mid[1]) * 0.8 + (S.bush ? 0.25 : 0.6), p[2] - mid[2]), dist = o.length(); o.normalize();
         const depth = Math.min(1, dist / ((S.bush ? 0.9 : sq ? 2.6 : m.rad) * 0.8)), ao = 0.62 + 0.38 * depth * (0.6 + 0.4 * Math.min(1, p[1] / topY)), cards = L ? 2 : 3, a0 = r() * 3.14, t = r() * 4 | 0;
         for (let q = 0; q < cards; q++) {
           const a = a0 + q * Math.PI / cards, tilt = (r() - 0.5) * 0.9, X = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), Y = new THREE.Vector3(-Math.sin(a) * Math.sin(tilt), Math.cos(tilt), Math.cos(a) * Math.sin(tilt)), b0 = P.length / 3, fl = r() < 0.5 ? 1 : 0;
@@ -34,7 +34,7 @@ export async function loadTrees() {
       if (S.bush) return; // wood
       if (sq) { out['wood' + L] = new THREE.CylinderGeometry(0.05, 0.17, m.h * 0.9, L ? 5 : 9, L ? 1 : 5).translate(0, m.h * 0.45, 0); return; }
       const [v, i, n] = m['wood' + L], q = f32(v), w = new THREE.BufferGeometry(), wp = new Float32Array(n * 3), wn = new Float32Array(n * 3), wu = new Float32Array(n * 2); for (let e = 0; e < n; e++) { wp.set(q.subarray(e * 8, e * 8 + 3), e * 3); wn.set(q.subarray(e * 8 + 3, e * 8 + 6), e * 3); wu.set(q.subarray(e * 8 + 6, e * 8 + 8), e * 2); }
-      w.setAttribute('position', new THREE.BufferAttribute(wp, 3)); w.setAttribute('normal', new THREE.BufferAttribute(wn, 3)); w.setAttribute('uv', new THREE.BufferAttribute(wu, 2)); w.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(b, i[0], i[1]) : new Uint32Array(b, i[0], i[1]), 1));
+      w.setAttribute('position', new THREE.BufferAttribute(wp, 3)); w.setAttribute('normal', new THREE.BufferAttribute(wn, 3)); w.setAttribute('uv', new THREE.BufferAttribute(wu, 2)); const all = n < 65536 ? new Uint16Array(b, i[0], i[1]) : new Uint32Array(b, i[0], i[1]), low = e => wp[e * 3 + 1] < 3 && Math.hypot(wp[e * 3], wp[e * 3 + 2]) > 1.3, kept = []; for (let e = 0; e < all.length; e += 3) if (!low(all[e]) && !low(all[e + 1]) && !low(all[e + 2])) kept.push(all[e], all[e + 1], all[e + 2]); w.setIndex(kept); // no bare twigs below the trimmed crown
       out['wood' + L] = w;
     });
     out.half = m.half; T[k] = out;
@@ -52,15 +52,19 @@ function shadowMaterial(kind) { // 'leaf' | 'lite' | 'wood'
 }
 
 function leafMaterial(lite) {
-  const m = new THREE.MeshStandardMaterial({ map: LIB.leaves, vertexColors: true, roughness: 0.62, side: THREE.DoubleSide, alphaTest: 0.36, envMapIntensity: 0.85 });
-  patch(m, { time: uni.time, gust: uni.gust, sunCol: uni.sunCol, wet: uni.wet }, s => {
+  const m = new THREE.MeshStandardMaterial({ map: LIB.leaves, vertexColors: true, roughness: 0.62, side: THREE.DoubleSide, alphaTest: 0.36 });
+  patch(m, { time: uni.time, gust: uni.gust, sunCol: uni.sunCol, wet: uni.wet, rider: uni.rider, relief: uni.relief }, s => {
     V(s, '#include <common>', '#include <common>\nuniform float time, gust; varying float vH;'); V(s, '#include <begin_vertex>', '#include <begin_vertex>\n vH = transformed.y; ' + WIND + (lite ? '' : FLUTTER));
-    F(s, '#include <common>', '#include <common>\nuniform vec3 sunCol; uniform float wet; varying float vH;'); F(s, '#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+    F(s, '#include <common>', '#include <common>\nuniform vec3 sunCol, rider; uniform float wet, relief; varying float vH;');
+    F(s, '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      { vec3 p = -vViewPosition, r = (viewMatrix * vec4(rider, 1.)).xyz; float t = clamp(dot(p, r) / dot(r, r), 0., .93), see = smoothstep(.5, 1.7, distance(p, r * t)); if (see < .99 && see < fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))))) discard; } // leaves between the camera and the rider fade out`); F(s, '#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+    // every leaf catches the light in its own way: bright and dark parts of the picture stand in for leaves that face up or down. Off on Low (relief 0): it costs 1.5 ms under trees
+    F(s, '#include <map_fragment>', '#include <map_fragment>\n float leafK = 1.; if (relief > .5) { const vec3 Y = vec3(.3, .59, .11); vec4 mean = textureLod(map, vMapUv, 5.); leafK = clamp(dot(sampledDiffuseColor.rgb, Y) / max(dot(mean.rgb, Y) / max(mean.a, .3), .004), .25, 2.2); diffuseColor.rgb *= mix(1., leafK, .55); diffuseColor.a *= smoothstep(.12, .42, leafK); }');
     F(s, '#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .45, wet);'); F(s, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= .3; material.specularF90 = .12;');
     F(s, '#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
         float thru = sunSeen * (pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.), 3.) * .55 + max(dot(-normal, directionalLights[0].direction), 0.) * .22); // sunlight passing through leaves
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.15, .5) * directionalLights[0].color * thru * .2 * vColor.r;
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.15, .5) * directionalLights[0].color * thru * .3 * vColor.r * leafK;
       #endif`);
   }); return m;
 }
@@ -107,8 +111,8 @@ export class Forest {
 // Grass blades and fallen leaves follow the camera on the GPU: positions wrap around, so a small set covers the whole campus.
 function carpet(scene, { count, size, geo, map, body, pick, frag = '', mat }) {
   const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, geo.attributes[k]); const r = rng(count), a = new Float32Array(count * 4).map(() => r()); g.setAttribute('ir', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = count;
-  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, envMapIntensity: 0.6, ...mat }), U = { S: { value: size }, cam: uni.cam, time: uni.time, gust: uni.gust, field: uni.field, roof: uni.roof, fbox: uni.fbox, wet: uni.wet };
-  patch(m, U, s => { V(s, '#include <common>', '#include <common>\nattribute vec4 ir; uniform float S, time, gust; uniform vec3 cam; varying vec3 gC;\n' + FIELD_GLSL + GLSL);
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, envMapIntensity: 0.6, ...mat }), U = { S: { value: size }, cam: uni.cam, rider: uni.rider, time: uni.time, gust: uni.gust, field: uni.field, roof: uni.roof, fbox: uni.fbox, wet: uni.wet };
+  patch(m, U, s => { V(s, '#include <common>', '#include <common>\nattribute vec4 ir; uniform float S, time, gust; uniform vec3 cam, rider; varying vec3 gC;\n' + FIELD_GLSL + GLSL);
     V(s, '#include <uv_vertex>', '#include <uv_vertex>\n' + pick); V(s, '#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);');
     V(s, '#include <begin_vertex>', `vec2 bp = ir.xy * S; bp += S * floor((cam.xz - bp) / S + .5); vec4 f = fld(bp); float d = distance(bp, cam.xz), edge = smoothstep(S * .5, S * .36, d); float an = ir.z * 6.283; mat2 ro = mat2(cos(an), sin(an), -sin(an), cos(an)); vec3 transformed = position; ${body} transformed.xz += bp; transformed.y += f.r * HMAX;`);
     F(s, '#include <common>', '#include <common>\nvarying vec3 gC; uniform float wet;'); F(s, '#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); F(s, '#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= gC * mix(1., .75, wet);' + frag); F(s, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= .25; material.specularF90 = .1;'); });
@@ -117,7 +121,7 @@ function carpet(scene, { count, size, geo, map, body, pick, frag = '', mat }) {
 export function grass(scene) {
   const P = [], U = [], I = []; for (let q = 0; q < 3; q++) { const a = q * Math.PI / 3, b = P.length / 3; for (const [e, f] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { P.push(Math.cos(a) * e * 0.27 + (f ? Math.sin(a) * 0.05 : 0), f * 0.3, Math.sin(a) * e * 0.27); U.push((e + 1) / 2, 0.1 + f * 0.86); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
-  return carpet(scene, { count: 60000, size: 60, geo: g, map: LIB.blades, pick: '', body: `float w = smoothstep(.22, .8, f.a + (vn(bp * .35) - .5) * .55 + (ir.w - .5) * .3) * edge; float tall = .45 + .75 * vn(bp * .21 + 4.) * (1.3 - f.a * .6); transformed.xz = ro * transformed.xz * (.7 + ir.w * .7); transformed.y *= tall * (.6 + ir.w * .7); transformed *= w > .12 ? w : 0.; float b2 = position.y / .3; transformed.x += b2 * (sin(time * 1.8 + bp.x * .5 + bp.y * .3) * .05 + sin(time * 5. + ir.z * 30.) * .012) * gust * w; gC = mix(vec3(1.0, 1.22, .55), vec3(1.75, 1.55, .85), smoothstep(.5, .85, vn(bp * .13 + 1.) * .7 + ir.w * .35)) * mix(.95, 1.5, b2);` });
+  return carpet(scene, { count: 60000, size: 60, geo: g, map: LIB.blades, pick: '', body: `float w = smoothstep(.22, .8, f.a + (vn(bp * .35) - .5) * .55 + (ir.w - .5) * .3) * edge; float tall = .4 + .42 * vn(bp * .21 + 4.) * (1.3 - f.a * .6); transformed.xz = ro * transformed.xz * (.7 + ir.w * .7); transformed.y *= tall * (.6 + ir.w * .7); transformed *= w > .12 ? w : 0.; float b2 = position.y / .3; transformed.x += b2 * (sin(time * 1.8 + bp.x * .5 + bp.y * .3) * .05 + sin(time * 5. + ir.z * 30.) * .012) * gust * w; vec2 by = bp - rider.xz; float ride = smoothstep(.95, .25, length(by)) * b2; transformed.xz += by / max(length(by), .05) * ride * .2; transformed.y *= 1. - ride * .6; /* bends away from the bike */ gC = mix(vec3(1.02, .98, .62), vec3(1.75, 1.42, .92), smoothstep(.42, .8, vn(bp * .13 + 1.) * .6 + vn(bp * 1.1) * .2 + ir.w * .3)) * mix(.75, 1.45, b2);` });
 }
 export function litter(scene) {
   const g = new THREE.PlaneGeometry(1, 0.6).rotateX(-Math.PI / 2);

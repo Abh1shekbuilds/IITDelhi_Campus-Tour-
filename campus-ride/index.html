@@ -3,6 +3,7 @@
 <meta name="claude:search" content="A 3D motorcycle riding game in the browser. You ride with the keyboard through a full-size model of the IIT Delhi campus, built from OpenStreetMap, and collect twelve landmark stamps. Green road-sign panels, minimap, day, evening and night. Similar to an open-world driving game or a virtual campus tour.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d3a'/%3E%3Cpath d='M16 5l9 16h-5v6h-8v-6H7z' fill='%23fff'/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <!-- Fetch these at once, so no file waits for another one. Add new files from src here. -->
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <link rel="modulepreload" href="./vendor/three.core.min.js">
@@ -12,7 +13,10 @@
 <link rel="modulepreload" href="./src/environment/field.js">
 <link rel="modulepreload" href="./src/environment/life.js">
 <link rel="modulepreload" href="./src/environment/particles.js">
+<link rel="modulepreload" href="./src/environment/parts.js">
 <link rel="modulepreload" href="./src/environment/terrain.js">
+<link rel="modulepreload" href="./src/environment/traffic.js">
+<link rel="modulepreload" href="./src/environment/turns.js">
 <link rel="modulepreload" href="./src/environment/vegetation.js">
 <link rel="modulepreload" href="./src/geo.js">
 <link rel="modulepreload" href="./src/guide.js">
@@ -30,7 +34,8 @@
 <link rel="preload" as="fetch" crossorigin href="data/campus.json">
 <link rel="preload" as="fetch" crossorigin href="assets/trees/trees.json">
 <link rel="preload" as="fetch" crossorigin href="assets/trees/trees.mesh">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="preload" as="fetch" crossorigin href="assets/parts.json">
+<link rel="preload" as="fetch" crossorigin href="assets/parts.mesh">
 <style>
 :root{color-scheme:light;--sign:#0b5d3a;--deep:#083f29;--white:#fff;--sun:#ffd21f;--ink:#14231b;--paper:#f4f1e6}
 *{box-sizing:border-box;min-width:0}
@@ -56,10 +61,35 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #bar{height:6px;border-radius:3px;background:#ffffff30;margin-bottom:12px;overflow:hidden}#bar i{display:block;height:100%;width:2%;background:var(--sun);transition:width .25s}
 #menu small{display:block;margin-top:14px;font-size:13px;opacity:.85}#menu a{color:inherit}
 </style>
+<style>
+:root{--sun:#ffcd52;--ink:#112722}
+#menu{align-items:center;padding:clamp(22px,6vw,108px);background:linear-gradient(90deg,#071c1df7,#071c1dd4 23%,#071c1d75 45%,transparent 72%),linear-gradient(0deg,#08191c6b,transparent 58%)}
+#menu .sign{background:none;box-shadow:none;padding:6px 6px 12px;width:min(390px,46vw);border-radius:0;scrollbar-width:thin}
+.place{display:flex;align-items:center;gap:9px;color:var(--sun);font-size:15px;letter-spacing:.18em;font-weight:800;text-transform:uppercase}
+#menu h1{font-weight:900;font-size:clamp(55px,6.9vw,96px);line-height:.91;letter-spacing:-.06em;margin:18px 0 24px;color:#fffcf0}
+#menu h1 em{display:block;color:var(--sun);font-family:Georgia,serif;font-size:1.13em}
+#menu p{max-width:340px;line-height:1.5;font-size:17px;margin-bottom:18px;text-shadow:0 1px 3px #0008}
+#keys{margin:0 0 22px}#keys summary{width:fit-content;cursor:pointer;font-size:15px;font-weight:600;color:#f2fffc}
+#keys dl{font-size:14px;padding:12px;margin:10px 0 0;background:#061b1ee6;border-radius:8px}
+#menu #go{display:flex;align-items:center;justify-content:space-between;padding:0 22px;letter-spacing:-.02em;transition:background .15s}
+#go:not(:disabled)::after{content:'→';font-size:28px}#go:not(:disabled):hover{background:#ffdc84}
+#menu #bar{height:3px;margin-bottom:8px}#menu:has(#go:enabled) #bar{visibility:hidden}
+#menu small{font-size:11px;line-height:1.42;max-width:360px;text-shadow:0 1px 1px #000}
+#hud .sign{background:#082622ed;border:1px solid #ffffff47;box-shadow:0 3px 12px #0002;border-radius:12px}
+#hud #next{border-left:4px solid var(--sun)}
+#arrow path{fill:var(--sun)}
+#ninfo{color:#cce3d8}
+#hud #dash{padding:9px 15px;gap:5px}#speed{font-size:36px;min-width:1em;color:var(--sun)}
+#mini{box-shadow:0 0 0 2px #0d2926,0 4px 16px #0005;border:3px solid #fffcf0}
+@media(min-width:761px) and (max-width:1000px){#tools button{padding:0 8px;font-size:13px}#next{max-width:calc(100vw - 420px)}}
+@media(max-width:680px){#menu{align-items:end;background:linear-gradient(0deg,#041c1cf7 0%,#041c1cdb 42%,transparent 97%)}#menu .sign{width:100%}#menu h1{font-size:clamp(38px,11vw,61px);margin:12px 0}#menu h1 em{display:inline}#menu p{font-size:15px;margin-bottom:10px}}
+@media(max-height:560px){#menu{padding:15px 4vw}#menu h1{font-size:clamp(35px,5.3vw,52px);margin:10px 0 15px}#menu h1 em{display:inline}#menu p{font-size:14px;margin-bottom:8px}#keys{margin-bottom:5px}#menu small{font-size:10px}#menu .sign{min-width:min(310px,100%)}}
+</style>
 <section id="menu"><div class="sign">
-  <h1 id="title">IIT Delhi</h1>
-  <p>Ride a motorcycle through the full-size campus. Follow the yellow arrows to 12 landmarks, or search for any place on the map.</p>
-  <p id="how" hidden>Use the arrow buttons to steer. Hold Go to ride and Brake to stop.</p><dl id="keys"><dt>W A S D or arrows</dt><dd>Ride and steer</dd><dt>Space</dt><dd>Brake</dd><dt>Shift</dt><dd>Go faster</dd><dt>M</dt><dd>Map, search and quick travel</dd><dt>C / T / V</dt><dd>Camera / time of day / rain</dd><dt>F / O</dt><dd>Photo mode / settings</dd><dt>G / P / R</dt><dd>Graphics level / speed panel / back to road</dd><dt>P then B</dt><dd>Speed test (about 45 seconds)</dd></dl>
+  <div class="place"><svg width="20" height="23" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 22 Q2 14 2 10 A8 8 0 1 1 18 10 Q18 14 10 22Z"/><circle cx="10" cy="10" r="2.7"/></svg><span id="title">IIT Delhi</span></div>
+  <h1>Campus <em>Ride</em></h1>
+  <p>Follow the yellow arrows to find all 12 landmarks, or take your own route through campus.</p>
+  <p id="how" hidden>Use the arrow buttons to steer. Hold Go to ride and Brake to stop.</p><details id="keys"><summary>Keyboard controls</summary><dl><dt>W A S D or arrows</dt><dd>Ride and steer</dd><dt>Space</dt><dd>Brake</dd><dt>Shift</dt><dd>Go faster</dd><dt>M</dt><dd>Map, search and quick travel</dd><dt>C / T / V</dt><dd>Camera / time of day / weather</dd><dt>F / O</dt><dd>Photo mode / settings</dd><dt>G / P / R</dt><dd>Graphics level / speed panel / back to road</dd><dt>P then B</dt><dd>Speed test (about 45 seconds)</dd><dt>H</dt><dd>Horn</dd></dl></details>
   <div id="bar"><i></i></div><button id="go" disabled>Loading</button>
   <small>Fan project, not an official IIT Delhi product. Photo-scanned materials and trees: Poly Haven and ambientCG (CC0). Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Many building heights are estimated.</small>
 </div></section>
@@ -72,7 +102,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #mini{right:calc(16px + env(safe-area-inset-right));bottom:16px;width:190px;height:190px;border-radius:50%;border:5px solid #fff;box-shadow:0 0 0 4px var(--sign),0 6px 20px #0006;padding:0;overflow:hidden;background:#d3deb5}#mini canvas{width:100%;height:100%}
 #dash{left:calc(16px + env(safe-area-inset-left));bottom:16px;padding:12px 20px 10px;display:flex;align-items:baseline;gap:8px}#speed{font-weight:800;font-size:52px;line-height:1;min-width:1.75em;text-align:right;font-variant-numeric:tabular-nums}
 #road{left:50%;bottom:18px;transform:translateX(-50%);background:var(--sun);color:var(--ink);font-weight:800;padding:8px 18px 6px;border-radius:7px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
-#photo{left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 10px 8px 18px;max-width:calc(100vw - 24px);font-size:15px}#photo button{white-space:nowrap;flex:none}#psave{background:var(--sun);color:var(--ink);border-radius:8px;font-weight:800}.shoot #hud>:not(#photo,#touch,#perf){display:none}.shoot.touch #photo{bottom:auto;top:calc(12px + env(safe-area-inset-top))}.touch #photo span{display:none}
+#photo{left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 10px 8px 18px;max-width:calc(100vw - 24px);font-size:15px}#photo button{white-space:nowrap;flex:none}#photo{flex-wrap:wrap;justify-content:center;width:max-content}#photo span{flex-basis:100%;text-align:center}#photo label{display:flex;align-items:center;gap:6px;white-space:nowrap}#photo input{width:84px;accent-color:var(--sun)}#psave{background:var(--sun);color:var(--ink);border-radius:8px;font-weight:800}.shoot #hud>:not(#photo,#touch,#perf){display:none}.shoot.touch #photo{bottom:auto;top:calc(12px + env(safe-area-inset-top))}.touch #photo span{display:none}
 #card{right:16px;bottom:226px;width:min(330px,calc(100vw - 32px));padding:16px 18px 14px}#card b{display:block;font-size:23px;line-height:1.15;font-weight:800;margin-right:40px}#card p{margin:6px 0 0;font-size:15px}#card #cnext{font-weight:800}#cshut{position:absolute;right:6px;top:6px;width:44px;padding:0;font-size:22px}
 #perf{left:16px;top:96px;margin:0;padding:10px 14px;background:#0b0f0dcc;color:#d9f2e2;font:13px/1.5 ui-monospace,Consolas,monospace;border-radius:8px;pointer-events:none}
 #bench{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);padding:22px 26px;max-width:min(760px,calc(100vw - 24px));max-height:92vh;overflow:auto;z-index:5}#bench h2{margin:0 0 4px}#bench p{margin:0 0 12px}#bench table{width:100%;border-collapse:collapse;font-size:15px}#bench th,#bench td{text-align:right;padding:5px 8px;border-top:1px solid #ffffff40}#bench th:first-child,#bench td:first-child{text-align:left}#bench button{margin:14px 10px 0 0;box-shadow:inset 0 0 0 2px #fff;border-radius:8px}
@@ -83,11 +113,11 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 </style>
 <div id="hud" hidden>
   <div id="next" class="sign"><svg id="arrow" viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18 14 6H6V18H-6V6H-14z" fill="#fff"/></svg><div><b id="nname"></b><span id="ninfo"></span></div></div>
-  <div id="tools" class="sign"><button id="bmap">Map</button><button id="bcam">Camera</button><button id="btime">Time</button><button id="brain">Dry</button><button id="bphoto">Photo</button><button id="bset">Settings</button></div>
+  <div id="tools" class="sign"><button id="bmap">Map</button><button id="bcam">Camera</button><button id="btime">Time</button><button id="brain">Clear</button><button id="bphoto">Photo</button><button id="bset">Settings</button></div>
   <div id="dash" class="sign"><span id="speed">0</span><span>km/h</span></div>
   <div id="road" hidden></div><pre id="perf" hidden></pre>
   <section id="card" class="sign" role="status" hidden><button id="cshut" aria-label="Close">×</button><b id="cname"></b><p id="ctext"></p><p id="cmeta"></p><p id="cnext"></p></section>
-  <div id="photo" class="sign" hidden><span>Drag to look. Move with the ride keys, E and Q for up and down. Scroll or pinch to zoom.</span><button id="psave">Save picture</button><button id="pshut">Close</button></div>
+  <div id="photo" class="sign" hidden><span>Drag to look. Move with the ride keys, E and Q for up and down. Scroll or pinch to zoom.</span><label>Light <input id="plight" type="range" min="-2" max="2" step="0.1" value="0"></label><label>Tilt <input id="proll" type="range" min="-30" max="30" step="1" value="0"></label><label>Blur <input id="pblur" type="range" min="0" max="1" step="0.05" value="0"></label><label>Focus <input id="pfocus" type="range" min="0" max="2.3" step="0.02" value="1"></label><button id="ptime">Time</button><button id="prain">Clear</button><button id="psave">Save picture</button><button id="pbig">Save large</button><button id="pshut">Close</button></div>
   <button id="mini" aria-label="Open the map"><canvas width="380" height="380"></canvas></button>
   <div id="touch" hidden><button data-k="left" style="left:calc(16px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom))" aria-label="Left">◀</button><button data-k="right" style="left:calc(102px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom))" aria-label="Right">▶</button><button data-k="back" style="right:calc(102px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))">Brake</button><button data-k="gas" style="right:calc(16px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))">Go</button></div>
 </div>
@@ -110,6 +140,10 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 </style>
 <dialog id="set" class="sign" aria-labelledby="sname"><h2 id="sname">Settings</h2>
   <label>Graphics<select id="squal"></select></label>
+  <label>Reflections on wet roads<input type="checkbox" id="smirror"></label>
+  <label>Light rays and soft shade<input type="checkbox" id="sair"></label>
+  <label>Glow round lamps<input type="checkbox" id="sglow"></label>
+  <label>Grass<input type="range" id="sgrass" min="0" max="100"></label>
   <label>Lower the picture size when the game is slow<input type="checkbox" id="sauto"></label>
   <label>Sound<input type="range" id="svol" min="0" max="100"></label>
   <label>Yellow arrows on the road<input type="checkbox" id="sarrows"></label>
@@ -117,6 +151,6 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
   <form class="row" method="dialog"><button type="button" id="sroad">Back to the road</button><button type="button" id="sfull">Full screen</button><button id="sdone">Done</button></form>
 </dialog>
 
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+
 <script type="module" src="src/main.js"></script>
 </body></html>
