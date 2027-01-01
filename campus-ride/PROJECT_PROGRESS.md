@@ -293,6 +293,23 @@ SAC Circle, S.S. Bhattnagar Circle and Himadri Circle (names and places from Ope
 - Speed of everything since the last version, High: 8.4 to 9.2 ms per frame (10% slower).
 - Checks: all pass but two. The High play test wants at most 2 extra shapes on a second tour and gets 3; over six tours the count stops growing after the second, so it is late loading and not a leak. The glow check (38) stays borderline, as in the version before.
 
+## 31 graphics features (1 Jan 2027)
+The user asked for 31 features by name. Checked in the code first: most were there already.
+- **There before:** hard surface models (bike, vehicles), clear coat, god rays, volumetric light shafts and scattering, small building parts ("greebling"), displacement (parallax bricks and pavers), GPU instancing, sky reflections, HDR sky as light source, HDR bloom, procedural noise, normal maps, roughness maps, ambient occlusion, soft shadows, colour grade, vertex displacement (wind), particles, PBR textures, scanned trees and grass, light through leaves.
+- **New:** `water.js` (flow map, foam, refraction to a tiled or muddy bottom, planar reflections with a second camera), `pots.js` (242 clay pots, 20 Voronoi pieces each), `neon.js` (signs over the tea stalls that also light people and grass), motion blur for the camera and for the bike and the 8 nearest vehicles (`post.js`), a second wider glow, brushed metal on brake discs and engine, light under the skin of people.
+- **By level:** motion blur and mirror picture on High and Ultra, mirror picture on wet roads on Ultra only. Low and Medium water reflects the sky only.
+- **Limits:** the sky is calculated and not a photographed HDRI, because a photo cannot change with the time of day. Walking people get no motion blur of their own. Pool, ponds: places from the map, look is an estimate. Pots and neon are decoration, not campus facts.
+- **Tried and removed:** brushed metal on the chrome silencer: it lost its reflections and turned flat white.
+- **Speed against the live version, standing:** Low 4.6 to 4.8, Medium 6.6 to 6.8, High 9.0 to 9.5, Ultra 11.4 to 12.3 ms. Ultra in rain 10.9 to 14.9 (wet road mirror). On top on High: motion blur 0.25 ms while riding, mirror 0.6 ms beside the pool.
+- **Checks:** new suite `effects` (9 of 9). An early version of its motion blur check passed with blur switched off: it now compares edges with blur on and off. Motion blur is on by default, even where Windows animations are off; the switch is in Settings.
+
+## Road sides (1 Jan 2027)
+The user reported that the sides of the roads do not look real. Cause: kerbs were separate blocks with gaps at every corner, white edge lines ran straight across junctions, and road ends had no kerb.
+- `kerbs.js` now finds the real edge of all roads, joins it into unbroken lines (37.6 km inside the campus) and lays everything along them: bevelled kerb stones, sand in the gutter, the white line. Kerbs bend with the corner, go round road ends and dip where a footpath crosses.
+- **Check:** `checkSides(W)`, part of the `roads` suite: at most 3 breaks (now 2, both under 2.5 m) and no kerb or line across a road.
+- **Speed against the version before it:** High 9.5 to 9.7 ms, Low the same. Medium and Ultra not measured.
+- **Estimate:** stone length, colours and where kerbs are lowered are typical for such roads, not measured on the campus.
+
 ## Full check against the request (1 Jan 2027)
 282 requirements: 199 done (70.6%), 37 partly, 43 missing, 3 could not be checked. 17 bugs found and fixed.
 

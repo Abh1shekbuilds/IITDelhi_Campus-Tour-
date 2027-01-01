@@ -50,7 +50,7 @@ const beamGlass = () => picture(256, 256, g => {
 
 export function bikeModel() {
   const M = (o, K = THREE.MeshStandardMaterial) => new K({ vertexColors: true, ...o });
-  const cloth = M({ roughness: 0.92 }), hard = M({ roughness: 0.5, metalness: 0.05 }), rubber = M({ roughness: 0.88 }), steel = M({ roughness: 0.2, metalness: 1 }), alloy = M({ roughness: 0.46, metalness: 0.85 });
+  const cloth = M({ roughness: 0.92 }), hard = M({ roughness: 0.5, metalness: 0.05 }), rubber = M({ roughness: 0.88 }), steel = M({ roughness: 0.2, metalness: 1 }), alloy = M({ roughness: 0.42, metalness: 0.85, anisotropy: 0.55 }, THREE.MeshPhysicalMaterial) /* brushed metal: highlights stretch across the grain */;
   const paint = M({ roughness: 0.36, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }, THREE.MeshPhysicalMaterial), shell = M({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }, THREE.MeshPhysicalMaterial), glass = M({ roughness: 0.06, metalness: 0.6 });
   const signal = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: '#d77a10', emissive: '#ff8a10', emissiveIntensity: 0.25, roughness: 0.3 })), lens = new THREE.MeshStandardMaterial({ map: beamGlass(), emissive: '#fff3d0', emissiveIntensity: 0.5, roughness: 0.08, metalness: 0.35 }), tail = new THREE.MeshStandardMaterial({ color: '#ff2a1c', emissive: '#ff1d10', emissiveIntensity: 0.6, roughness: 0.25 });
   const dialM = new THREE.MeshStandardMaterial({ map: dial(), emissive: '#fff', emissiveIntensity: 0.14, roughness: 0.25 }), plateM = new THREE.MeshStandardMaterial({ map: plate(), roughness: 0.6 }); dialM.emissiveMap = dialM.map;
@@ -71,7 +71,7 @@ export function bikeModel() {
     for (let i = 0; i < 32; i++) { const a = i / 32 * TAU, q = i % 2 ? 0.032 : -0.032, b = a + (i % 4 < 2 ? 0.34 : -0.34); rod(V(q, Math.sin(b) * 0.036, Math.cos(b) * 0.036), V(q * 0.2, Math.sin(a) * 0.204, Math.cos(a) * 0.204), 0.0019, steel, CHROME, w, 0.0019, 4); }
     disc(V(0, 0, 0), 0.034, 0.1, alloy, GREY, w); for (const s of [-1, 1]) disc(V(s * 0.036, 0, 0), 0.046, 0.008, alloy, GREY, w); disc(V(0, 0, 0), 0.012, 0.17, steel, CHROME, w, 12);
     const ring = new THREE.Shape(); ring.absarc(0, 0, 0.13, 0, TAU); const hole = (x, y, r) => { const h = new THREE.Path(); h.absarc(x, y, r, 0, TAU, true); ring.holes.push(h); }; hole(0, 0, 0.082); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, r = 0.097 + (i % 3) * 0.009; hole(Math.cos(a) * r, Math.sin(a) * r, 0.0034); }
-    put(new THREE.ExtrudeGeometry(ring, { depth: 0.004, bevelEnabled: false, curveSegments: 18 }), steel, '#b9bdc0', V(0.054, 0, 0), w, [0, Math.PI / 2, 0]); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; rod(V(0.055, Math.sin(a) * 0.04, Math.cos(a) * 0.04), V(0.056, Math.sin(a + 0.2) * 0.088, Math.cos(a + 0.2) * 0.088), 0.006, alloy, '#2a2c2f', w, 0.005, 6); }
+    put(new THREE.ExtrudeGeometry(ring, { depth: 0.004, bevelEnabled: false, curveSegments: 18 }), alloy, '#b9bdc0', V(0.054, 0, 0), w, [0, Math.PI / 2, 0]); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; rod(V(0.055, Math.sin(a) * 0.04, Math.cos(a) * 0.04), V(0.056, Math.sin(a + 0.2) * 0.088, Math.cos(a + 0.2) * 0.088), 0.006, alloy, '#2a2c2f', w, 0.005, 6); }
     for (let i = 0; i < 44; i++) for (const s of [-1, 0, 1]) { const a = (i + (s ? 0.5 : 0)) / 44 * TAU, r = s ? 0.3225 : 0.3262, o = put(new THREE.BoxGeometry(s ? 0.024 : 0.02, 0.011, s ? 0.024 : 0.034), rubber, '#222223', V(s * 0.03, Math.sin(a) * r, Math.cos(a) * r), w); o.rotation.set(-a + Math.PI / 2, s * 0.35, 0, 'XYZ'); }
     return w;
   };

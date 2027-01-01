@@ -42,8 +42,8 @@ ${raised ? '' : 'if (max(abs(wP.x - cameraPosition.x), abs(wP.z - cameraPosition
   });
 }
 
-export function roadMaterial(kind) { // 'road' | 'foot' | 'kerb' | 'paint'
-  const L = kind === 'foot' ? LIB.pavers : kind === 'kerb' ? LIB.concrete : LIB.asphalt, m = new THREE.MeshStandardMaterial({ color: '#fff', vertexColors: kind === 'paint' });
+export function roadMaterial(kind) { // 'road' | 'foot' | 'kerb' | 'paint' | 'sand'
+  const L = kind === 'foot' ? LIB.pavers : kind === 'kerb' ? LIB.concrete : LIB.asphalt, m = new THREE.MeshStandardMaterial({ color: '#fff', vertexColors: kind === 'paint' || kind === 'sand' });
   return patch(m, { field: uni.field, roof: uni.roof, fbox: uni.fbox, rc: { value: L.c }, rn: { value: L.n }, rm: { value: L.m }, dc: { value: LIB.dirt.c }, wetAll: uni.wet, treeEdge: uni.treeEdge, relief: uni.relief, sunDir: uni.sunDir, level: uni.pool, rain: uni.rain, time: uni.time, ...(L.h && { rh: { value: L.h } }) }, s => {
     world(s); F(s, '#include <common>', '#include <common>\nvarying vec3 wP; uniform sampler2D rc, rn, rm, dc, rh; \n#define SUN_DIR\nuniform vec3 sunDir; uniform float wetAll, treeEdge; float pud; uniform float level, rain, time;\n' + FIELD_GLSL + GLSL + POOL + RELIEF);
     F(s, '#include <map_fragment>', 'float wet = wetAll * open(wP.xz);\n' + {
@@ -62,9 +62,11 @@ export function roadMaterial(kind) { // 'road' | 'foot' | 'kerb' | 'paint'
         C = mix(C, mix(vec3(.16, .115, .07), vec3(.10, .135, .05), smoothstep(.45, .7, fbm(p * .7 + 3.))) * (.7 + vn(p * 23.) * .7), pit * .8); C *= cav; // soil and moss collect in the holes
         C = mix(C, vec3(.36, .29, .2), dst * .4 * (.4 + .6 * (1. - pit))); pud = 0.; diffuseColor.rgb = C * mix(1., .6, wet);`,
       kerb: `vec2 p = wP.xz; vec3 C = texture2D(rc, p * .5).rgb * 1.1; float n = fbm(p * .7); C = mix(C, texture2D(dc, p * .33).rgb * vec3(1.1, 1., .84), smoothstep(.3, .6, n)); pud = 0.; diffuseColor.rgb = C * mix(1., .6, wet);`,
+      sand: `vec2 p = wP.xz; float n = fbm(p * 1.7) * .6 + vn(p * 11.) * .25 + vn(p * 37.) * .15, lot = vColor.r * mix(.45, 1.15, smoothstep(.25, .7, fbm(p * .21 + 7.))); if (n > lot) discard; // sand and leaves that wind and wheels push against the kerb, more in some places
+        vec3 C = texture2D(dc, p * .45).rgb * vec3(1.02, .93, .78) * mix(.72, 1., smoothstep(.0, .25, lot - n)); C = mix(C, vec3(.25, .15, .06), smoothstep(.7, .85, vn(p * 19.)) * smoothstep(.1, .5, fld(p).b) * .8); pud = 0.; diffuseColor.rgb = C * mix(1., .5, wet);`,
       paint: `vec2 p = wP.xz; float w = fbm(p * 1.6) * .6 + vn(p * 13.) * .4; if (w > .66) discard; pud = 0.; diffuseColor.rgb *= vColor.rgb * mix(.55, .9, vn(p * 3.)) * mix(1., .75, wet);`,
     }[kind]);
-    if (kind === 'paint') F(s, '#include <color_fragment>', '');
+    if (kind === 'paint' || kind === 'sand') F(s, '#include <color_fragment>', '');
     F(s, '#include <roughnessmap_fragment>', `float roughnessFactor = mix(texture2D(rm, p * .28).g * .25 + .7, .36, wet * .8); roughnessFactor = mix(roughnessFactor, .03, pud);`);
     F(s, '#include <normal_fragment_maps>', `{ vec2 k = (${kind === 'foot' ? 'textureGrad(rn, u, dx, dy)' : 'texture2D(rn, p * .28)'}.xy * 2. - 1.) * ${kind === 'foot' ? '1.' : '.75'} * smoothstep(70., 15., length(vViewPosition)) * (1. - pud); if (rain > .01 && pud > .01) k += drops(p, time) * rain * pud * .16 * smoothstep(24., 6., length(vViewPosition)); normal = normalize((viewMatrix * vec4(normalize(vec3(k.x, 1., k.y)), 0.)).xyz); }`);
   });

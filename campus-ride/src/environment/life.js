@@ -5,6 +5,8 @@ import { uni, patch, V } from '../rendering/library.js';
 import { scatter, painted } from './parts.js';
 import { People } from './people.js';
 import { Vehicles, CARS } from './vehicles.js';
+import { Pots } from './pots.js';
+import { neon } from './neon.js';
 
 const UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 export function streetLife(scene, W, { cars, rand, areas, parts, folk, fleet }) {
@@ -26,6 +28,10 @@ export function streetLife(scene, W, { cars, rand, areas, parts, folk, fleet }) 
   const lots = areas.filter(a => a.k === 'parking').map(a => a.r[0]).filter(r => r.length > 3).slice(0, 6), buses = []; for (const r of lots) { const x = r.reduce((s, p) => s + p[0], 0) / r.length, z = r.reduce((s, p) => s + p[1], 0) / r.length; if (buses.length < 3 && free(x, z, 3)) { const a = Math.atan2(r[1][0] - r[0][0], r[1][1] - r[0][1]); buses.push({ x, z, a }); for (const k of [-4, -1.3, 1.3, 4]) post(x + Math.sin(a) * k, z + Math.cos(a) * k, 1.3); } }
   for (const o of buses) motors.park('bus', o, W.heightAt(o.x, o.z), '#fff');
 
+  // clay pots in small groups beside tea stalls and on the grass edge; the numbers follow from the place, so nothing else moves
+  neon(scene, W, stalls); const clay = [], group = (x, z, a, n) => { const spot = []; for (let k = 0; k < n; k++) { const h = a + k * 2.1, d = k ? 0.52 : 0, px = x + Math.sin(h) * d, pz = z + Math.cos(h) * d; if (!free(px, pz, 0.3) || W.roads.near(px, pz, 9, q => closest(px, pz, q).d < q.r.w / 2 + (q.r.foot ? 0.5 : 1.2))) return; spot.push({ x: px, z: pz, a: h, s: 0.82 + (k * 0.37 + x * 0.13 % 1 + 1) % 1 * 0.36 }); } clay.push(...spot); };
+  for (const s of stalls) for (const e of [-1, 1]) group(s.x + Math.cos(s.a) * e * 2.5 + Math.sin(s.a) * 0.9, s.z - Math.sin(s.a) * e * 2.5 + Math.cos(s.a) * 0.9, s.a, 4); W.lamps.forEach((l, i) => { if (i % 5 === 2 && !l.y) group(l.x - Math.cos(l.a) * 4 - Math.sin(l.a) * 0.9, l.z + Math.sin(l.a) * 4 - Math.cos(l.a) * 0.9, i, 3); }); const potted = new Pots(scene, W, clay);
+
   // people: walkers on footpaths and beside roads, always the ones near the player; groups that talk; dogs
   const walk = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), { time: uni.time }, s => { V(s, '#include <common>', '#include <common>\nattribute vec2 limb, who; uniform float time; // limb = [side of swing + 4 * part, pivot height], who = [how much it walks, own number]'); V(s, '#include <begin_vertex>', `#include <begin_vertex>
     { float side = limb.x - 4. * floor((limb.x + 1.) / 4. + .01), ph = time * 6.2 + who.y * 40.; if (limb.y > .1) { float w = sin(ph) * side * .48 * who.x, y = transformed.y - limb.y, z = transformed.z; transformed.y = limb.y + y * cos(w) - z * sin(w); transformed.z = -y * sin(w) + z * cos(w); } transformed.y += abs(sin(ph)) * .025 * who.x; }`); }); // dogs
@@ -43,8 +49,8 @@ export function streetLife(scene, W, { cars, rand, areas, parts, folk, fleet }) 
   const go = (o, P, dt) => { const r = o.q.r, d = o.q.d; let k = 1; while (k < d.length - 1 && d[k] < o.s) k++; const a = r.p[k - 1], b = r.p[k], sl = d[k] - d[k - 1] || 1, f = (o.s - d[k - 1]) / sl, ux = (b[0] - a[0]) / sl * o.dir, uz = (b[1] - a[1]) / sl * o.dir; let x = a[0] + (b[0] - a[0]) * f + uz * o.off, z = a[1] + (b[1] - a[1]) * f - ux * o.off; // keep left
     const dx = P.x - x, dz = P.z - z, D = Math.hypot(dx, dz), stop = D < 2.6 && dx * ux + dz * uz > -0.3; o.now += ((stop ? 0 : 1) - o.now) * Math.min(1, dt * 4); if (D < 2.2) { x -= dx / (D || 1) * (2.2 - D) * 0.8; z -= dz / (D || 1) * (2.2 - D) * 0.8; } W.posts.near(x, z, 1.5, p => { const ax = x - p.x, az = z - p.z, d = Math.hypot(ax, az) || 1e-3, m = p.r + 0.45; if (d < m) { x += ax / d * (m - d); z += az / d * (m - d); } }); /* round trees and lamps */ for (const q of everyone) { if (q === o || q.off_ || !(Math.abs(q.x - x) < 0.8 && Math.abs(q.z - z) < 0.8)) continue; /* also skips people who were never drawn and have no place yet */ const ax = x - q.x, az = z - q.z, d = Math.hypot(ax, az), lat = ax * uz - az * ux; if (d > 0.8) continue; const k = (Math.abs(lat) > 0.04 ? Math.sign(lat) : (o.who > q.who ? 1 : -1) * (ux + uz * 1e-3 > 0 ? 1 : -1)) * (0.8 - d); x += uz * k; z -= ux * k; } /* step aside for each other */ o.s += o.v * o.now * o.dir * dt; o.way = (o.way || 0) + o.v * o.now * dt; if (o.s > o.q.l - 1) { o.s = o.q.l - 1; o.dir = -1; } if (o.s < 1) { o.s = 1; o.dir = 1; }
     const h = Math.atan2(ux, uz); if (o.h === undefined) o.h = h; o.h += Math.atan2(Math.sin(h - o.h), Math.cos(h - o.h)) * Math.min(1, dt * 5); const e = Math.min(1, dt * 6), far = Math.hypot(o.x - x, o.z - z) > 2; o.x = far ? x : o.x + (x - o.x) * e; o.z = far ? z : o.z + (z - o.z) * e; };
-  const L = { share: 1, reach: 160, people: everyone, crowd, motors, groups, seats, update(dt, P) {
-    const fresh = Math.hypot(P.x - px, P.z - pz) > 60; dogs.count = 0; crowd.begin(); px = P.x; pz = P.z; dt = Math.min(dt, 0.1);
+  const L = { pots: potted, share: 1, reach: 160, people: everyone, crowd, motors, groups, seats, update(dt, P) {
+    const fresh = Math.hypot(P.x - px, P.z - pz) > 60; dogs.count = 0; crowd.begin(); px = P.x; pz = P.z; dt = Math.min(dt, 0.1); potted.update(P);
     people.forEach((o, i) => { o.off_ = i > people.length * L.share; if (o.off_) return; if (fresh || Math.hypot(o.x - P.x, o.z - P.z) > 190) { o.x = 1e9; for (let t = fresh ? 200 : 4; t-- && !place(o, P, fresh);); } if (o.x < 1e8) go(o, P, dt); });
     for (const o of everyone) { if (o.off_) continue; if (o.still) { const dx = P.x - o.hx, dz = P.z - o.hz, D = Math.hypot(dx, dz) || 1, a = o.sit ? 0 : Math.max(0, 1.9 - D); if (D > L.reach + 30) continue; o.x = o.hx - dx / D * a; o.z = o.hz - dz / D * a; } else if (!(Math.hypot(o.x - P.x, o.z - P.z) < L.reach + 30)) continue;
       const y = o.y ?? W.heightAt(o.x, o.z); if (o.kind !== 'dog') { crowd.draw(o, y, Math.hypot(o.x - uni.cam.value.x, o.z - uni.cam.value.z)); continue; } Q.setFromAxisAngle(UP, o.h); dogs.setMatrixAt(dogs.count, M.compose(v.set(o.x, y, o.z), Q, one)); dogs.who.setXY(dogs.count++, o.now, o.who); }
