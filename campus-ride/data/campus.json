@@ -1840,5 +1840,10 @@
 ],
 "start": [652.55,-65.29,680.79,-84.24],
 "gate": {"x":649.5,"z":-69.5,"dx":-0.81,"dz":0.586,"sign":"IIT DELHI","number":"1","lines":["भारतीय प्रौद्योगिकी संस्थान दिल्ली","INDIAN INSTITUTE OF TECHNOLOGY DELHI"]},
-"oat": {"x":-353,"z":-5,"dx":0.813,"dz":0.582}
+"oat": {"x":-353,"z":-5,"dx":0.813,"dz":0.582},
+"circles": [
+{"n":"SAC Circle","x":-453,"z":-194,"r":12.5},
+{"n":"S.S. Bhattnagar Circle","x":-510.3,"z":-448.6,"r":8},
+{"n":"Himadri Circle","x":459.2,"z":16.7,"r":15}
+]
 }

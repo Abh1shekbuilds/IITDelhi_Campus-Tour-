@@ -19,6 +19,9 @@
 - Read `PROJECT_PROGRESS.md` before graphics work.
 - Automatic tests (Chrome and Node, start the game first): `node tools/play.mjs <address> --level High`, `node tools/shots.mjs <folder> <address>`, `node tools/speed.mjs <old> <new>`, `node tools/validate.mjs <keys|places|ride|roads|life|tech|presets|weather|soak>`, `node tools/matrix.mjs <result.json>`. Start two at once at least 11 s apart.
 - Check the map after moving roads or buildings: `(await import('/tools/check.js')).check()` in the console. Traffic: `(await import('/tools/traffic-check.js')).run()`.
-- Small objects, people and vehicles come from Blender: change `tools/blender_parts.py`, run `blender -b --factory-startup -P tools/blender_parts.py`, place them with `scatter()` from `parts.js`.
+- People (`assets/people/`, `src/environment/people.js`) come from `tools/bake_people.py`, which needs Blender with the MPFB add-on and the originals in `model-sources/`. Trees and ground plants: `tools/bake_trees.py`, `tools/bake_plants.py`.
+- Cars, autos and buses (`assets/vehicles/`, `src/environment/vehicles.js`) come from `tools/bake_vehicles.py` and the originals in `model-sources/vehicles`. Their makers must stay named on the start screen (CC BY). Riders are people with a riding pose: `crowd.ride()`.
+- Models that are drawn in groups by detail level: hide empty groups and skip what is `behind()` the camera. Every group costs time again in each shadow map.
+- Small objects, scooters and bicycles come from Blender: change `tools/blender_parts.py`, run `blender -b --factory-startup -P tools/blender_parts.py`, place them with `scatter()` from `parts.js`.
 - No `//` comment in the middle of a line: it silently switches off the code after it.
 - Never name a downloaded file `.bin`: on some computers a download manager takes it and the game gets an empty file. Use `.mesh`.

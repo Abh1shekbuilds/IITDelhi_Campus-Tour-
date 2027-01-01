@@ -17,8 +17,9 @@ export async function loadLibrary(renderer, progress) {
   aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); const names = Object.keys(FALL); let n = 0;
   // Everything downloads side by side. Height maps are made by tools/bake_maps.py.
   const high = ['brick', 'pavers', 'gravel'].map(async k => [k, await tex(`textures/${k}_h.webp`, { fall: '#ffffff' })]);
-  const flatOnes = [['blades', 'textures/blades.webp'], ['leaf', 'textures/leaf.webp'], ['cover', 'textures/cover.webp'], ['leaves', 'trees/leaves.webp'], ['far', 'trees/far.webp']].map(async ([k, f]) => { LIB[k] = await tex(f, { srgb: true, wrap: false, fall: '#4d6b2c' }); });
-  await Promise.all([...flatOnes, ...names.map(async k => { const [c, nor, m] = await Promise.all([tex(`textures/${k}_c.webp`, { srgb: true, fall: FALL[k] }), tex(`textures/${k}_n.webp`, { fall: '#8080ff' }), tex(`textures/${k}_m.webp`, { fall: '#ffdd00' })]); LIB[k] = { c, n: nor, m }; progress(++n / names.length); })]);
+  const flatOnes = [['plants', 'textures/plants.webp'], ['leaf', 'textures/leaf.webp'], ['cover', 'textures/cover.webp'], ['leaves', 'trees/leaves.webp'], ['far', 'trees/far.webp']].map(async ([k, f]) => { LIB[k] = await tex(f, { srgb: true, wrap: false, fall: '#4d6b2c' }); });
+  const plain = [['leavesN', 'trees/leaves_n.webp', '#8080ff'], ['farN', 'trees/far_n.webp', '#8080ff'], ...['neem', 'rain', 'peepal'].flatMap(k => [[k + 'Bark', `trees/${k}_bark.webp`, '#6b5b4a', true], [k + 'BarkN', `trees/${k}_bark_n.webp`, '#8080ff']])].map(async ([k, f, fall, srgb]) => { LIB[k] = await tex(f, { srgb, wrap: k.includes('Bark'), fall }); });
+  await Promise.all([...flatOnes, ...plain, ...names.map(async k => { const [c, nor, m] = await Promise.all([tex(`textures/${k}_c.webp`, { srgb: true, fall: FALL[k] }), tex(`textures/${k}_n.webp`, { fall: '#8080ff' }), tex(`textures/${k}_m.webp`, { fall: '#ffdd00' })]); LIB[k] = { c, n: nor, m }; progress(++n / names.length); })]);
   for (const [k, t] of await Promise.all(high)) LIB[k].h = t;
 }
 
@@ -51,7 +52,12 @@ float hollow(sampler2D hm, vec2 uv, vec2 dx, vec2 dy, vec2 toSun){
   return 1. - clamp(o * 3., 0., 1.) * .5;
 }
 `;
-export const uni = { rain: { value: 0 }, pool: { value: 0 }, over: { value: 0 }, fogS: { value: new THREE.Color() }, fogA: { value: new THREE.Color() }, cloudT: { value: null }, cloudO: { value: new THREE.Vector2(0.31, 0.12) }, cloudK: { value: new THREE.Vector4(0.6, 0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, rider: { value: new THREE.Vector3() }, treeEdge: { value: 105 }, field: { value: null }, roof: { value: null }, fbox: { value: new THREE.Vector4() } };
+export const uni = { rain: { value: 0 }, pool: { value: 0 }, over: { value: 0 }, fogS: { value: new THREE.Color() }, fogA: { value: new THREE.Color() }, cloudT: { value: null }, cloudO: { value: new THREE.Vector2(0.31, 0.12) }, cloudK: { value: new THREE.Vector4(0.6, 0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, night: { value: 0 }, cam: { value: new THREE.Vector3() }, look: { value: new THREE.Vector3() }, gust: { value: 1 }, relief: { value: 0 }, rider: { value: new THREE.Vector3() }, treeEdge: { value: 105 }, field: { value: null }, roof: { value: null }, fbox: { value: new THREE.Vector4() } };
+
+// Well behind the camera: no need to draw it. 15 m are left for shadows that fall forward.
+export const behind = (x, z) => (x - uni.cam.value.x) * uni.look.value.x + (z - uni.cam.value.z) * uni.look.value.z < -15;
+// For a model with three levels of detail: with three shadow maps, the simplest is never inside the sharpest one, and the best is never needed in the widest.
+export function thrifty(m, level, shade) { let n = 0; m.onBeforeShadow = (r, o, c, sc) => { n = m.count; const i = shade().indexOf(sc), skip = level === 2 ? 0 : level === 0 ? 2 : -1; if (shade().count === 3 && i === skip) m.count = 0; }; m.onAfterShadow = () => { m.count = n; }; return m; }
 
 // Patch helper: chains onBeforeCompile and gives the material its own program key.
 let keyN = 0;

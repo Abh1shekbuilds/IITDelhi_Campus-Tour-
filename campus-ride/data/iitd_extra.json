@@ -117,5 +117,10 @@
   {"n": "Nilgiri Hostel", "b": "w358870963", "t": "One of three hostels in a row on the west side"},
   {"n": "Kumaon Hostel", "b": "w543282135", "t": "The north-west corner of campus"},
   {"n": "Girnar Hostel", "b": "w358870959", "t": "The hostels by the Outer Ring Road"}
- ]
+ ],
+  "circles": [
+    {"n": "SAC Circle", "x": -453, "z": -194, "r": 12.5},
+    {"n": "S.S. Bhattnagar Circle", "x": -510.3, "z": -448.6, "r": 8},
+    {"n": "Himadri Circle", "x": 459.2, "z": 16.7, "r": 15}
+  ]
 }

@@ -93,13 +93,16 @@ Add `?bench` to the address, or press P and then B while riding. It rides a fixe
 | File | Job |
 |---|---|
 | `src/textures.js`, `src/geo.js` | Lettering and signs, geometry helpers |
-| `tools/prep_assets.py`, `tools/bake_trees.py` | Make the files in `assets/` from the original downloads |
-| `tools/repair_branches.py` | Rebuilds broken branches. Run it once after `bake_trees.py` |
+| `tools/prep_assets.py` | Makes the files in `assets/textures/` from the original downloads |
+| `tools/bake_trees.py`, `tools/bake_plants.py` | Make the trees and the ground plants from Poly Haven scans, with Blender |
+| `tools/bake_people.py` | Makes the people in `assets/people/` with Blender and the MPFB add-on |
+| `tools/repair_branches.py` | Already used. It made the joined branches that `bake_trees.py` now keeps |
 | `tools/bake_maps.py` | Makes the gravel material and the brick and paver height maps |
 
 ## Credits
 - Map data © OpenStreetMap contributors, Open Database License (https://www.openstreetmap.org/copyright). Keep this credit visible.
 - The IIT Delhi extract and the landmark photo notes came from https://github.com/omarekaansh-a11y/iitd-sim (MIT License, © 2026 Stanford Simulator contributors). The game code here is new.
 - Materials and trees: Poly Haven and ambientCG, public domain (CC0), taken from the mirror at https://github.com/zuujis-cc0.
+- Vehicles, changed for this game, CC BY 4.0: cars by Comrade1280, auto-rickshaw by bhagathartworks, bus by own.guest (Sketchfab). Links in `ASSET_CREDITS.md`. Keep these names visible.
 - three.js (MIT License, in `vendor/`). Noto Sans Devanagari font (SIL Open Font License, in `fonts/`).
 - Fan project. Not an official IIT Delhi product.

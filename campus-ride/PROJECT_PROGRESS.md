@@ -230,6 +230,69 @@ Learned:
 
 Not tested: real phone, Safari, Firefox, Intel or AMD graphics, sound, a full ride by hand to all 12 landmarks.
 
+## New trees and ground (1 Jan 2027)
+| What | Before | Now |
+|---|---|---|
+| Leaf sprays on a near tree | 230 large | 720 small, cut from real twigs, with a direction and light map for each leaf |
+| Trunk | One flat bark for all | The scanned trunk with its own bark, 2,600 to 5,200 triangles |
+| Far trees | 2 directions | 8 directions, lit like the near ones |
+| Change of detail | Jumps | Both levels share the pixels for 6 to 10 m |
+| Ground plants | 1 grass picture | 8 grasses, 5 wild plants, twigs and flat weeds |
+| Size of `assets/trees` | 1.9 MB | 6.4 MB, plants 0.5 MB |
+
+Speed, ms per frame at 1080p on the RTX 3050, old to new: Low 3.8 to 3.8, Medium 4.8 to 5.4, High 8.1 to 8.7.
+
+Learned:
+- **The old speed tool was unfair.** The page opened second ran up to 26% slower, even with the same version. `tools/speed.mjs` now measures in both orders. The same version against itself gives about 2%. Percentages written before this date can be wrong.
+- The glTF files have no see-through map: the black between leaves is cut away.
+- Dense fern-like leaves (rain tree) must be thinned to 42%, or each spray becomes a solid mat.
+- Blender cannot simplify the jacaranda trunk before `validate()` removes its double faces.
+
+## New people (1 Jan 2027)
+Seven real bodies (4 men, 3 women) replace the block figures: walkers, groups, phone users, people on benches and in the theatre, gate guards. `tools/bake_people.py` makes them, `src/environment/people.js` draws them.
+- 3 detail levels: 6,500, 1,800 and 420 triangles, changing at 9 and 30 m from the camera. Low uses simpler ones.
+- 7 recorded movements. Steps follow the real distance walked, so feet do not slide. The graphics card bends the bodies.
+- Each person gets their own clothes, hair and skin colours, and about half carry a bag.
+- New files: 2.2 MB. The old figures left `parts.mesh` (915 to 776 KB).
+
+Speed against the live version, trees, ground and people together, ms per frame: Low 2.6 to 2.7 (4%), High 8.4 to 9.1 (8%). Medium and Ultra were not measured again.
+
+Learned:
+- Read the body shape only after `bake_targets()`. Before that every body has the same size.
+- Pack each picture piece separately (`merge_overlap=False`), or pieces of different clothes land on top of each other.
+- Scalp under the hair, skin just under cloth and socks must be removed or moved in, or they show through on the simpler models.
+- Move the bag away while the shade is baked, or people without a bag get dark strap marks.
+
+Still the old models: dogs, and the player's own bike and rider.
+
+## New vehicles (1 Jan 2027)
+Six car models, an auto-rickshaw and a bus from Sketchfab (CC BY 4.0, makers named on the start screen), parked and moving. Scooter riders, cyclists and auto drivers are now the real bodies, and cyclists pedal. `tools/bake_vehicles.py` makes the vehicles, `src/environment/vehicles.js` draws them.
+- 3 detail levels: 6,500 to 9,500, about 2,200 and 480 to 1,240 triangles, changing at 22 and 60 m. Low starts at the second.
+- Left out of the ten cars: sports car, coupe, pickup, wagon. The bus is mirrored (doors on the left) and has no seats inside.
+- New files: 2.9 MB. The old vehicles left `parts.mesh` (776 to 444 KB).
+
+Speed against the live version, trees, ground, people and vehicles together, ms per frame:
+
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| live | 2.6 | 4.6 | 7.9 | 10.0 |
+| new | 2.7 (4%) | 5.3 (15%) | 8.6 (9%) | 10.8 (8%) |
+
+Tests: play High and Low, keys 26, life 11, presets 11, places 6, ride 4, roads 3, weather 7, 5-minute soak 6: all pass. tech: 20 of 21. "38 bloom" fails, but the glow is the same as in the live version (0.40 to 0.48 against 0.40 to 0.45): moving leaves change the picture almost as much, so that test is too weak.
+
+Learned:
+- The first version cost about 30% on Low and Medium (measured while the laptop ran slower). Empty groups, things behind the camera and needless shadow copies were the waste, on the processor and not the graphics card.
+- Lamp glow must use the lamp places of each model (`lamps` in `vehicles.json`).
+
+Known: the cars are general models, not Indian makes. Driver seats in cars and buses look empty, behind dark glass.
+
+## Roundabouts seen from far (1 Jan 2027)
+SAC Circle, S.S. Bhattnagar Circle and Himadri Circle (names and places from OpenStreetMap, listed under `circles` in `iitd_extra.json`) were flat and hidden among filler trees. `src/environment/circles.js` gives each a low yellow and black rim, arrow boards with the name towards every road, flower beds and a lamp with three heads. A roundabout warning sign stands 24 to 48 m before it. Filler trees on the islands are gone. The look is an estimate, not copied from photos.
+- The rim is solid: the bike can no longer ride over these islands.
+- Groups of people and vehicles are drawn empty for the first frames, so their models load at the start and not during a ride.
+- Speed of everything since the last version, High: 8.4 to 9.2 ms per frame (10% slower).
+- Checks: all pass but two. The High play test wants at most 2 extra shapes on a second tour and gets 3; over six tours the count stops growing after the second, so it is late loading and not a leak. The glow check (38) stays borderline, as in the version before.
+
 ## Full check against the request (1 Jan 2027)
 282 requirements: 199 done (70.6%), 37 partly, 43 missing, 3 could not be checked. 17 bugs found and fixed.
 

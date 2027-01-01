@@ -284,7 +284,7 @@ def main():
     T += [q for n in nodes.values() if (n.get('tags') or {}).get('natural') == 'tree' for q in xz([n['id']])]
 
     out = {'title': a.title, 'center': [lat0, lon0], 'box': [round(v, 1) for v in box], 'campus': flat(campus), 'buildings': B, 'roads': R,
-           'areas': A, 'trees': flat([p for p in T if near(p)]), 'places': places, 'bigTrees': extra.get('bigTrees', []), 'clear': extra.get('clear', []), 'entranceClear': extra.get('entranceClear', []), 'stops': extra.get('stops', []), 'start': extra.get('start'), 'gate': extra.get('gate'), 'oat': extra.get('oat')}
+           'areas': A, 'trees': flat([p for p in T if near(p)]), 'places': places, 'bigTrees': extra.get('bigTrees', []), 'clear': extra.get('clear', []), 'entranceClear': extra.get('entranceClear', []), 'stops': extra.get('stops', []), 'start': extra.get('start'), 'gate': extra.get('gate'), 'oat': extra.get('oat'), 'circles': extra.get('circles', [])}
     if not out['stops']:  # no hand-made list: use the largest named campus buildings
         big = sorted((b for b in B if b.get('in') and b.get('n')), key=lambda b: -abs(area(list(zip(b['r'][0][::2], b['r'][0][1::2])))))
         out['stops'] = [{'n': b['n'], 'b': b['id']} for b in big[:12]]
